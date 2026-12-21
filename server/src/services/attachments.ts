@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import Task from '../models/Task';
+import TaskProgress from '../models/TaskProgress';
+import type { IAttachment } from '../models/Attachment';
+import { HttpError } from '../utils/http';
+import { storage, type FileKind } from './storage';
+
+/** Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html...) is rejected. */
+const FILE_RULES: Record<string, { kind: FileKind; mimes: string[] }> = {
+  jpg: { kind: 'image', mimes: ['image/jpeg'] },
+  jpeg: { kind: 'image', mimes: ['image/jpeg'] },
+  png: { kind: 'image', mimes: ['image/png'] },
+  webp: { kind: 'image', mimes: ['image/webp'] },
+  mp4: { kind: 'video', mimes: ['video/mp4'] },
+  webm: { kind: 'video', mimes: ['video/webm'] },
+  mov: { kind: 'video', mimes: ['video/quicktime'] },
+  pdf: { kind: 'raw', mimes: ['application/pdf'] },
+  doc: { kind: 'raw', mimes: ['application/msword'] },
+  docx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'] },
+  ppt: { kind: 'raw', mimes: ['application/vnd.ms-powerpoint'] },
+  pptx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'] },
+  xls: { kind: 'raw', mimes: ['application/vnd.ms-excel'] },
+  xlsx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] },
+  zip: { kind: 'raw', mimes: ['application/zip', 'application/x-zip-compressed'] },
+};
+
+const MB = 1024 * 1024;
+/** Cloudinary free plan: images and documents ≤10 MB; videos get 50 MB to protect the monthly limit */
+export const SIZE_LIMITS: Record<FileKind, number> = { image: 10 * MB, video: 50 * MB, raw: 10 * MB };
+export const MAX_FILES = 5;
+export const FOLDER = 'nijatask';
+
+/** Cloudinary image/video formats (jpeg → jpg) */
+const FORMATS: Record<'image' | 'video', string[]> = { image: ['jpg', 'png', 'webp'], video: ['mp4', 'webm', 'mov'] };
+
+const extOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
+const kindLabel: Record<FileKind, string> = { image: 'Image', video: 'Video', raw: 'Document' };
+const mbText = (bytes: number) => `${Math.round(bytes / MB)} MB`;
+
+/** Rules for the client: the form runs the same check before uploading */
+export const uploadConfig = () => ({
+  enabled: storage.enabled,
+  maxFiles: MAX_FILES,
+  limits: SIZE_LIMITS,
+  extensions: Object.fromEntries(Object.entries(FILE_RULES).map(([ext, r]) => [ext, r.kind])),
+});
+
+/** Determines the kind from file name and MIME; 400 for a disallowed file */
+export const ruleFor = (name: string, mime: string): { ext: string; kind: FileKind } => {
+  const ext = extOf(name);
+  const rule = FILE_RULES[ext];
+  if (!rule) {
+    throw new HttpError(400, `"${name}" is not an accepted file. Allowed types: ${Object.keys(FILE_RULES).join(', ')}`);
+  }
+  // Some browsers send no MIME; if one is sent, it must match the extension
+  if (mime && !rule.mimes.includes(mime.toLowerCase())) {
+    throw new HttpError(400, `The type of "${name}" does not match its extension`);
+  }
+  return { ext, kind: rule.kind };
+};
+
+export const checkSize = (name: string, kind: FileKind, bytes: number) => {
+  if (bytes > SIZE_LIMITS[kind]) {
+    throw new HttpError(400, `"${name}" is too large. ${kindLabel[kind]} can be at most ${mbText(SIZE_LIMITS[kind])}`);
+  }
+};
+
+/** Each user's files live in their own folder: you cannot "attach" someone else's file */
+const userPrefix = (userId: unknown) => `${FOLDER}/${String(userId)}/`;
+export const newPublicId = (userId: unknown, ext: string, kind: FileKind) =>
+  `${userPrefix(userId)}${randomUUID()}${kind === 'raw' ? `.${ext}` : ''}`;
+
+export const formatsFor = (kind: FileKind) => (kind === 'raw' ? [] : FORMATS[kind]);
+
+const cleanName = (name: string) => name.replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(0, 150) || 'file';
+
+export const attachmentRefSchema = z.object({
+  publicId: z.string({ message: 'File reference is invalid' }).min(1).max(300),
+  kind: z.enum(['image', 'video', 'raw'], { message: 'File type is invalid' }),
+  name: z.string({ message: 'File name is invalid' }).trim().min(1).max(200),
+});
+export const attachmentListSchema = z
+  .array(attachmentRefSchema)
+  .max(MAX_FILES, { message: `You can attach at most ${MAX_FILES} files` });
+export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
+
+/**
+ * Turns the list sent by the client into verified files.
+ * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format).
+ */
+export const resolveAttachments = async (
+  userId: unknown,
+  refs: AttachmentRef[],
+  existing: IAttachment[] = []
+): Promise<IAttachment[]> => {
+  const unique = [...new Map(refs.map((r) => [r.publicId, r])).values()];
+  if (unique.length > MAX_FILES) throw new HttpError(400, `You can attach at most ${MAX_FILES} files`);
+
+  const result: IAttachment[] = [];
+  for (const ref of unique) {
+    const kept = existing.find((a) => a.publicId === ref.publicId);
+    if (kept) {
+      result.push(kept);
+      continue;
+    }
+    if (!storage.enabled) throw new HttpError(503, 'File uploads are not enabled yet');
+    if (!ref.publicId.startsWith(userPrefix(userId))) throw new HttpError(400, 'File not found or it does not belong to you');
+
+    const { ext, kind } = ruleFor(ref.name, '');
+    if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
+      throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
+    }
+    const info = await storage.inspect(ref.publicId, kind);
+    if (!info) throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
+    if (info.bytes > SIZE_LIMITS[kind] || (kind !== 'raw' && !FORMATS[kind].includes(info.format))) {
+      await storage.destroy(ref.publicId, kind).catch(() => {});
+      checkSize(ref.name, kind, info.bytes);
+      throw new HttpError(400, `The format of "${ref.name}" is not accepted`);
+    }
+    result.push({
+      publicId: ref.publicId,
+      kind,
+      name: cleanName(ref.name),
+      size: info.bytes,
+      format: kind === 'raw' ? ext : info.format,
+      uploadedBy: userId as IAttachment['uploadedBy'],
+      at: new Date(),
+    });
+  }
+  return result;
+};
+
+/** For the client: a time-limited view and download link for each file (only called in responses sent to authorized users) */
+export const serializeAttachments = (list: IAttachment[] | undefined | null, ttlS?: number) =>
+  (list ?? []).map((a) => ({
+    publicId: a.publicId,
+    kind: a.kind,
+    name: a.name,
+    size: a.size,
+    format: a.format,
+    url: storage.enabled ? storage.url(a.publicId, a.kind, a.format, false, ttlS) : '',
+    downloadUrl: storage.enabled ? storage.url(a.publicId, a.kind, a.format, true, ttlS) : '',
+  }));
+
+/** Is the file still part of any task or submission? */
+export const isFileUsed = async (publicId: string): Promise<boolean> =>
+  Boolean(
+    (await Task.exists({ 'attachments.publicId': publicId })) ||
+      (await TaskProgress.exists({ 'attachments.publicId': publicId }))
+  );
+
+/** Deletes files from Cloudinary that no task/submission uses any more (series copies may share a file) */
+export const releaseFiles = async (list: IAttachment[]): Promise<void> => {
+  if (!storage.enabled) return;
+  for (const a of list) {
+    if (await isFileUsed(a.publicId)) continue;
+    // If deletion fails, the task operation does not stop; the file is left orphaned
+    await storage.destroy(a.publicId, a.kind).catch((err) => console.error('[storage] could not delete:', a.publicId, err));
+  }
+};
+
+/** Files removed from the list */
+export const removedFrom = (before: IAttachment[], after: IAttachment[]) =>
+  before.filter((a) => !after.some((b) => b.publicId === a.publicId));

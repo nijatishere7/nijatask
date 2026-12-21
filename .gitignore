@@ -1,0 +1,35 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Secrets (never add these to git!)
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor and system files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local tool folders (Claude Code, Impeccable): kept out of git
+.claude/
+.impeccable/
+
+# Database backups (they contain user data)
+backups/
+
+# Local planning notes
+docs/superpowers/
+.superpowers/

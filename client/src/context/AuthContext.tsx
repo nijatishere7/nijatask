@@ -1,0 +1,91 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import api, { DRAFT_PREFIX, TOKEN_KEY, UNAUTHORIZED_EVENT } from '../services/api';
+import { dropPushOnSignOut } from '../services/push';
+import type { User } from '../types';
+
+interface AuthContextValue {
+  user: User | null;
+  /** The stored token is checked while the page opens */
+  loading: boolean;
+  /** Lets the login page show a notice if the session ended during use */
+  sessionExpired: boolean;
+  /** The server was unreachable at startup (no internet): the token is kept and the login page is not shown */
+  offline: boolean;
+  signIn: (token: string, user: User) => void;
+  signOut: () => void;
+  setUser: (user: User) => void;
+  refresh: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUserState] = useState<User | null>(null);
+  const [loading, setLoading] = useState(() => !!localStorage.getItem(TOKEN_KEY));
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    if (!localStorage.getItem(TOKEN_KEY)) return;
+    api
+      .get<User>('/auth/me')
+      .then(({ data }) => setUserState(data))
+      // On 401 the api.ts interceptor removes the token; on a network error it is kept so a reload is enough
+      .catch((err) => setOffline(!err?.response))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // When the token expires or becomes invalid (announced by the api.ts interceptor)
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setUserState((prev) => {
+        if (prev) setSessionExpired(true);
+        return null;
+      });
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
+
+  const signIn = useCallback((token: string, u: User) => {
+    localStorage.setItem(TOKEN_KEY, token);
+    setSessionExpired(false);
+    setUserState(u);
+  }, []);
+
+  const signOut = useCallback(() => {
+    dropPushOnSignOut();
+    localStorage.removeItem(TOKEN_KEY);
+    // So the next user on a shared device does not see drafts
+    Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX)).forEach((k) => localStorage.removeItem(k));
+    setSessionExpired(false);
+    setUserState(null);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const { data } = await api.get<User>('/auth/me');
+    setUserState(data);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, sessionExpired, offline, signIn, signOut, setUser: setUserState, refresh }),
+    [user, loading, sessionExpired, offline, signIn, signOut, refresh]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
+
+/** Only on pages with a signed-in user (inside the protected routes) */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useCurrentUser(): User {
+  const { user } = useAuth();
+  if (!user) throw new Error('User not found');
+  return user;
+}

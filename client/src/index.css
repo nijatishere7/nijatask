@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+/* NijaTask palette: cool off-white ground, indigo primary (progress, approved), amber accent (needs attention), red danger (overdue, destructive). Dark theme follows the OS setting. */
+:root {
+  color-scheme: light;
+  --c-ground: #f6f7fb;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef0f7;
+  --c-raised: #ffffff;
+  --c-line: #d9dcea;
+  --c-line-strong: #b7bcd3;
+  --c-ink: #161a2e;
+  --c-muted: #52587a;
+  --c-primary: #4338ca;
+  --c-primary-hover: #3730a3;
+  --c-primary-ink: #4338ca;
+  --c-primary-soft: #e7e8fb;
+  --c-on-primary: #ffffff;
+  --c-on-accent: #2a1705;
+  --c-accent: #d97706;
+  --c-accent-ink: #92400e;
+  --c-accent-soft: #fdf0d8;
+  --c-danger: #b42318;
+  --c-danger-ink: #9a1c12;
+  --c-danger-soft: #fdecea;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --c-ground: #0f1120;
+    --c-surface: #161a2c;
+    --c-surface-2: #1d2238;
+    --c-raised: #2a3050;
+    --c-line: #2a3048;
+    --c-line-strong: #3d4566;
+    --c-ink: #e7e9f5;
+    --c-muted: #a3a9c7;
+    --c-primary: #5b54e6;
+    --c-primary-hover: #6761eb;
+    --c-primary-ink: #b1adff;
+    --c-primary-soft: #23234a;
+    --c-on-primary: #ffffff;
+    --c-on-accent: #2a1705;
+    --c-accent: #f0a43a;
+    --c-accent-ink: #f5bf72;
+    --c-accent-soft: #3a2a14;
+    --c-danger: #c0392b;
+    --c-danger-ink: #f2918a;
+    --c-danger-soft: #3a1d1a;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--c-ground);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-primary-ink: var(--c-primary-ink);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-on-primary: var(--c-on-primary);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-ink: var(--c-danger-ink);
+  --color-danger-soft: var(--c-danger-soft);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* A focused field or #anchor must not end up under the sticky header (on phones the header is 2 lines) */
+    scroll-padding-top: calc(7rem + env(safe-area-inset-top));
+    scroll-padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    /* Pages paint bg-ground themselves; the html colour only shows in the overscroll area: keep it the same as the header so no gap is noticeable */
+    background: var(--c-surface);
+    color: var(--c-ink);
+    font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    accent-color: var(--c-primary);
+    caret-color: var(--c-primary-ink);
+  }
+  /* No rubber-band stretching up/down on phones: no empty strip above the sticky header (iOS 16+, Android) */
+  html,
+  body {
+    overscroll-behavior-y: none;
+    /* An element wider than the screen must not scroll the page sideways; clip (not hidden) does not break the sticky header */
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  /* No visible scrollbar anywhere (the page and inner lists still scroll with a finger/wheel) */
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+  ::selection {
+    background: var(--c-accent-soft);
+    color: var(--c-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-primary-ink);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  time,
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* iOS zooming in when a field is tapped is disabled in main.tsx, so fields stay the same size (14px) as the surrounding text */
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+  }
+}
+/* Easy to tap with a finger: checkboxes are larger on touch screens */
+@media (pointer: coarse) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* PWA (Add to Home Screen): content must not end up under the notch, the status bar or the home indicator */
+.safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}

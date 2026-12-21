@@ -1,0 +1,131 @@
+# NijaTask Operations
+
+Checks, CLI scripts and production setup. For the project overview, see the [README](../README.md).
+
+## Local setup
+
+Requires Node.js 20+.
+
+Server (from the repo root):
+
+```powershell
+cd server; npm install; copy .env.example .env   # then fill in .env
+npm run dev          # uses the database in .env
+npm run dev:memory   # temporary in-memory DB (prints mentor codes); with DEMO_MODE=1 it also seeds demo data
+```
+
+Client (in a second terminal started at the repo root):
+
+```powershell
+cd client; npm install; npm run dev
+```
+
+## Checks
+
+```powershell
+# from the repo root
+cd server; npm run typecheck; npm test; npm run build    # API tests run on an in-memory DB
+cd ../client; npm run lint; npm test; npm run build
+cd ..
+```
+
+## CLI scripts (`server/`)
+
+All scripts connect to the database in `.env`.
+
+| Command | What it does |
+|---|---|
+| `npm run mentor-invite -- --name "Jane Doe" [--days 7]` | Mentor invite code (`--list`, `--revoke CODE`) |
+| `npm run reset-password -- --email name@example.com` | Temporary password; must be changed at first login |
+| `npm run update-user -- --email name@example.com [--name "Jane Doe"] [--new-email new@example.com] [--yes]` | Fixes a name or email; without `--yes` it only previews |
+| `npm run transfer-mentees -- --from mentor1@example.com --to mentor2@example.com` | Moves mentees to another mentor (`--mentee` for one) |
+| `npm run deactivate-user -- --email name@example.com [--undo]` | Blocks an account without deleting it |
+| `npm run delete-user -- --email name@example.com --yes` | Deletes a user, their tasks and their files |
+| `npm run report [-- --out report.csv]` | Progress by group, optional CSV |
+| `npm run cleanup-files [-- --yes]` | Deletes old Cloudinary files not linked to anything |
+| `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/NijaTask-backups/nijatask-backup-*.json.gz` (outside the project) |
+| `npm run restore -- --file <path> [--yes]` | Restores a backup; without `--yes` it only previews |
+| `npm run seed-demo [-- --confirm <db-name>]` | **Wipes** the database and fills it with demo data (see Demo mode) |
+| `npm run reset-all [-- --confirm <db-name>]` | **Deletes everything** (see note) |
+
+> **`reset-all`:** wipes all collections and the Cloudinary `nijatask/` folder.
+> - Without `--confirm` it only shows counts; to delete, type the database name.
+> - Indexes are kept.
+> - Afterwards, create a new `mentor-invite`.
+
+## Production
+
+### Server (Render)
+
+- Root `server`.
+- Build: `npm ci --include=dev && npm run build`.
+- Start: `npm start`.
+- Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY=1`. All variables are documented in `server/.env.example`.
+
+Generate `JWT_SECRET`:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+### Client (Vercel)
+
+- Root `client`, `VITE_API_URL=https://<server>/api`.
+- `vercel.json` handles the SPA rewrite and `sw.js` caching.
+
+### Files: Cloudinary (optional)
+
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+- If empty, file upload is hidden.
+
+### Push: Web Push (optional)
+
+- Generate keys with `npx web-push generate-vapid-keys`, then set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+- If empty, only in-app notifications work.
+
+> **Note:** don't change the VAPID keys later, or every device must subscribe again.
+
+### Reminders: cron (required on free Render)
+
+1. Set `CRON_SECRET` (32+ chars).
+2. On [cron-job.org](https://cron-job.org), add a job every 10 minutes:
+   - `POST https://<server>/api/internal/reminders`
+   - Header: `Authorization: Bearer <CRON_SECRET>`
+   - It wakes the server and sends reminders.
+3. If file upload is on, add a second job **once a day**:
+   - `POST https://<server>/api/internal/cleanup-files` (same header)
+   - It deletes unlinked Cloudinary files older than 24 hours.
+4. On a demo deployment, add a third job **once a day** (see Demo mode below):
+   - `POST https://<server>/api/internal/reset-demo` (same header)
+
+> **Notes:**
+> - Free Render sleeps when idle, and the built-in timer stops with it.
+> - The Cloudinary Admin API has an hourly limit, so don't call cleanup more often.
+
+### Demo mode (public demo only)
+
+- Set `DEMO_MODE=1` on the server. Leave it empty on a real deployment.
+- The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/demo` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, both endpoints and `reset-demo` return 404 like an unknown route.
+- Demo accounts are read-only for password, push subscription, group code and membership changes (403 `DEMO_READ_ONLY`). Logging in with a demo email and a typed password always fails.
+- Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) wipes the database and Cloudinary `nijatask/` folder and seeds the demo data again. The reset still works when Cloudinary is not configured.
+- Because the reset wipes everything, never point a demo deployment at a database with real data. As a safeguard, `reset-demo` refuses (409) unless the database name starts with `nijatask`.
+
+### Monitoring
+
+- Render: set Health Check Path to `/api/health`; it returns 503 if the DB is down.
+- Optional: a free UptimeRobot check on the same URL.
+- Errors appear in the Render logs tagged `[server error]` and `[client error]`.
+
+### MongoDB Atlas
+
+- Network Access: allow Render's outbound IPs (service → Connect → Outbound).
+- Add your own IP temporarily while running scripts.
+- Use a strong DB user password.
+
+### Backups
+
+- Atlas M0 has no automatic backups: run `npm run backup` weekly.
+
+> **Note:** backup files are not encrypted and hold all user data (emails, password hashes).
+> - Don't keep them in synced folders (OneDrive, Dropbox).
+> - Put them in an encrypted archive (e.g. 7-Zip AES-256) before moving them anywhere.
