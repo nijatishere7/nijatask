@@ -63,10 +63,11 @@ after(async () => {
 });
 
 describe('demo mode', () => {
-  test('GET /auth/demo reports that the demo is enabled', async () => {
-    const r = await api('GET', '/auth/demo');
+  test('GET /auth/options reports that the demo is enabled', async () => {
+    const r = await api('GET', '/auth/options');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { enabled: true });
+    assert.equal(r.body.demo, true);
+    assert.equal((await api('GET', '/auth/demo')).status, 404);
   });
 
   test('before the database is seeded, demo login answers 503', async () => {

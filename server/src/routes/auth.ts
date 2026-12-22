@@ -215,11 +215,6 @@ router.post('/google', async (req, res) => {
   await authResponse(res, user, created ? 201 : 200);
 });
 
-// Demo: is the one-click demo available (the login page shows the buttons only if so)
-router.get('/demo', (_req, res) => {
-  res.json({ enabled: env.demoMode });
-});
-
 // Demo: sign in as the shared demo mentor or mentee (404 when the demo is off, like an unknown route)
 router.post('/demo', async (req, res) => {
   if (!env.demoMode) throw new HttpError(404, 'Route not found');

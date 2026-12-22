@@ -120,7 +120,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ### Demo mode
 
 - Set `DEMO_MODE=1` on the server. Leave it empty to turn the demo off.
-- The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/demo` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, both endpoints and `reset-demo` return 404 like an unknown route.
+- The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/options` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, `POST /api/auth/demo` and `reset-demo` return 404 like an unknown route.
 - Demo accounts are read-only for password, push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`). Logging in with a demo email and a typed password always fails.
 - Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) does the same. The reset still works when Cloudinary is not configured.
 - Demo mode can share a database with real accounts. The reset deletes only the demo accounts, the tasks they own, the related progress, notifications and push subscriptions, and files no longer used by anything else. A real account linked to the demo mentor is kept and unlinked.

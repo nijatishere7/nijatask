@@ -5,40 +5,43 @@ import { useAuth } from '../context/AuthContext';
 import { AuthCard } from '../components/AuthCard';
 import { errorBoxClass, hintClass, inputClass, labelClass, linkClass, noticeBoxClass, primaryButtonClass, secondaryButtonClass } from '../components/ui';
 import { PATHS } from '../routes/paths';
+import { GoogleButton } from '../features/auth/GoogleButton';
+import { AUTH_TIMEOUT_MS, useAuthOptions } from '../features/auth/useAuthOptions';
 import type { AuthResponse, Role } from '../types';
 
-const DEMO_TIMEOUT_MS = 90_000;
 const SUBTITLE = 'Mentor–mentee tasks, submissions and progress in one place';
 
-/** One-click demo accounts. Shown only when the server runs in demo mode; a failed check just hides it. */
-function DemoLogin({ onError }: { onError: (message: string) => void }) {
-  const { signIn } = useAuth();
-  const [enabled, setEnabled] = useState(false);
-  const [pending, setPending] = useState<Role | null>(null);
+/** The Google button's place. It holds the button's height while the options load and says when the server is slow. */
+function GoogleSignIn({ options, failed, onError }: ReturnType<typeof useAuthOptions> & { onError: (message: string) => void }) {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    let alive = true;
-    // A sleeping free-tier server needs up to ~1 minute: long timeout, and retry before giving up
-    const check = async () => {
-      for (let attempt = 0; attempt < 3 && alive; attempt++) {
-        try {
-          const { data } = await api.get<{ enabled: boolean }>('/auth/demo', { timeout: DEMO_TIMEOUT_MS });
-          if (alive) setEnabled(data.enabled);
-          return;
-        } catch {
-          if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
-        }
-      }
-      // no demo block, no error
-    };
-    void check();
-    return () => {
-      alive = false;
-    };
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(timer);
   }, []);
 
-  if (!enabled) return null;
+  if (options && !options.googleClientId) return null;
+
+  return (
+    <div className="mb-6 pb-6 border-b border-line">
+      {options?.googleClientId ? (
+        <GoogleButton clientId={options.googleClientId} onError={onError} />
+      ) : (
+        <p role="status" className={`${hintClass} flex items-center justify-center text-center min-h-11`}>
+          {failed
+            ? 'Could not reach the server. Check your internet connection, then reload the page.'
+            : slow && 'Waking up the server…'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One-click demo accounts. Shown only when the server runs in demo mode. */
+function DemoLogin({ onError }: { onError: (message: string) => void }) {
+  const { signIn } = useAuth();
+  const [pending, setPending] = useState<Role | null>(null);
+  const [slow, setSlow] = useState(false);
 
   const start = async (role: Role) => {
     onError('');
@@ -47,7 +50,7 @@ function DemoLogin({ onError }: { onError: (message: string) => void }) {
     // A sleeping free-tier server can take a while to answer
     const timer = setTimeout(() => setSlow(true), 3000);
     try {
-      const { data } = await api.post<AuthResponse>('/auth/demo', { role }, { timeout: DEMO_TIMEOUT_MS });
+      const { data } = await api.post<AuthResponse>('/auth/demo', { role }, { timeout: AUTH_TIMEOUT_MS });
       signIn(data.token, data.user);
     } catch (err) {
       onError(getErrorMessage(err));
@@ -82,6 +85,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { options, failed } = useAuthOptions();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +105,8 @@ export function LoginPage() {
       {sessionExpired && !error && <div className={noticeBoxClass}>Your session has expired, please sign in again.</div>}
       {error && <div className={errorBoxClass} role="alert">{error}</div>}
 
+      <GoogleSignIn options={options} failed={failed} onError={setError} />
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email" className={labelClass}>Email</label>
@@ -117,7 +123,7 @@ export function LoginPage() {
         </button>
       </form>
 
-      <DemoLogin onError={setError} />
+      {options?.demo && <DemoLogin onError={setError} />}
 
       <p className="mt-6 text-center text-sm text-muted">
         Don't have an account? <Link to={PATHS.register} className={linkClass}>Register</Link>

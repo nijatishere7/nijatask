@@ -19,6 +19,14 @@ export interface User {
   isDemo: boolean;
 }
 
+/** What the sign-in page can offer (GET /auth/options) */
+export interface AuthOptions {
+  demo: boolean;
+  /** null when Google sign-in is off */
+  googleClientId: string | null;
+  signupOpen: boolean;
+}
+
 export interface AuthResponse {
   token: string;
   user: User;

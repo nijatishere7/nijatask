@@ -1557,10 +1557,11 @@ describe('Submissions shared with the group: who sees what', () => {
 });
 
 describe('demo mode is off by default', () => {
-  test('GET /auth/demo says disabled; POST /auth/demo and /internal/reset-demo are 404 even with the cron secret', async () => {
-    const info = await api('GET', '/auth/demo');
+  test('GET /auth/options says disabled; POST /auth/demo and /internal/reset-demo are 404 even with the cron secret', async () => {
+    const info = await api('GET', '/auth/options');
     assert.equal(info.status, 200);
-    assert.deepEqual(info.body, { enabled: false });
+    assert.equal(info.body.demo, false);
+    assert.equal((await api('GET', '/auth/demo')).status, 404);
     assert.equal((await api('POST', '/auth/demo', { role: 'mentor' })).status, 404);
     const reset = await fetch(`${base}/api/internal/reset-demo`, {
       method: 'POST',
