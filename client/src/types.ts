@@ -165,7 +165,8 @@ export type NotificationType =
   | 'join_rejected'
   | 'removed_from_group'
   | 'comment'
-  | 'password_reset';
+  | 'password_reset'
+  | 'group_closed';
 
 export interface AppNotification {
   id: string;

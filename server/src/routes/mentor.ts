@@ -51,12 +51,17 @@ const findMyMentee = async (mentorId: Types.ObjectId, menteeId: string, statuses
 router.post('/mentees/:id/approve', async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
   const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['pending']);
-  mentee.mentorLinkStatus = 'approved';
-  await mentee.save();
+  // The pending link is in the filter: if the group was closed or the mentee left meanwhile, nothing is written
+  const approved = await User.findOneAndUpdate(
+    { _id: mentee._id, role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'pending' },
+    { $set: { mentorLinkStatus: 'approved' } },
+    { returnDocument: 'after' }
+  );
+  if (!approved) throw new HttpError(404, 'Mentee not found');
   // Existing group tasks now apply to the new mentee too (for reminders and the report)
   await ensureProgressForNewMentee(mentor._id, mentee._id);
   await notify([mentee._id], 'join_approved', `${mentor.fullName} approved your join request. Welcome!`);
-  res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
+  res.json({ id: approved._id.toString(), status: approved.mentorLinkStatus });
 });
 
 // Reject a join request
@@ -114,9 +119,14 @@ router.post('/mentees/:id/reset-code', forbidDemo, async (req: AuthRequest, res)
 // Renew the group code (the old code becomes invalid immediately, existing mentees are not affected)
 router.post('/invite-code/rotate', forbidDemo, async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
-  mentor.inviteCode = await generateUniqueInviteCode();
-  await mentor.save();
-  res.json({ inviteCode: mentor.inviteCode });
+  // A missing code means the group is being closed: renewing must not open it again
+  const updated = await User.findOneAndUpdate(
+    { _id: mentor._id, role: 'mentor', inviteCode: { $exists: true } },
+    { $set: { inviteCode: await generateUniqueInviteCode() } },
+    { returnDocument: 'after' }
+  );
+  if (!updated) throw new HttpError(400, 'You do not have a group');
+  res.json({ inviteCode: updated.inviteCode });
 });
 
 export default router;

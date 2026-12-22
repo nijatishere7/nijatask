@@ -44,6 +44,7 @@ const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
   removed_from_group: { Icon: UserMinus, tone: GREY },
   comment: { Icon: MessageSquare, tone: GREEN },
   password_reset: { Icon: KeyRound, tone: AMBER },
+  group_closed: { Icon: UserMinus, tone: GREY },
 };
 /**
  * For an unrecognised type: a version in an old browser cache does not know a new server type,

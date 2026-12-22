@@ -18,6 +18,7 @@ import { notify } from '../services/notifications';
 import { forbidDemo } from '../middleware/demo';
 import { env } from '../config/env';
 import { DEMO_EMAILS } from '../services/demo';
+import { confirmJoin, findMentorByCode, INVALID_CODE } from '../services/groups';
 
 const router = Router();
 
@@ -87,18 +88,8 @@ const INVALID_RESET = 'Email or code is invalid, or the code has expired. Ask yo
 
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-const INVALID_CODE = 'Code is invalid or has expired';
-
 /** Password sign-in and reset look only here: a Google account with the same email never gets in the way */
 const findPasswordUser = (email: string) => User.findOne({ email, passwordHash: { $exists: true } });
-
-/** The active mentor behind a group code. The demo group is refused: every visitor sees its code, its members and their emails. */
-const findMentorByCode = async (code: string): Promise<UserDoc> => {
-  const mentor = await User.findOne({ role: 'mentor', inviteCode: code, deactivatedAt: null });
-  if (!mentor) throw new HttpError(400, INVALID_CODE);
-  if (mentor.isDemo) throw new HttpError(400, "This is the demo group and can't be joined.");
-  return mentor;
-};
 
 const authResponse = async (res: Response, user: UserDoc, status = 200) => {
   res.status(status).json({ token: signToken(user), user: await publicUser(user) });
@@ -159,6 +150,10 @@ router.post('/register', async (req, res) => {
     mentorId: mentor._id,
     mentorLinkStatus: 'pending',
   });
+  if (!(await confirmJoin(user._id, mentor._id, code))) {
+    await user.deleteOne();
+    throw new HttpError(400, INVALID_CODE);
+  }
   await notify([mentor._id], 'join_request', `${user.fullName} wants to join your group`);
   await authResponse(res, user, 201);
 });
@@ -310,15 +305,20 @@ router.post('/join-mentor', protect, forbidDemo, async (req: AuthRequest, res) =
   }
 
   const oldMentorId = user.mentorLinkStatus !== 'none' ? user.mentorId : null;
-  user.mentorId = mentor._id;
-  user.mentorLinkStatus = 'pending';
-  await user.save();
+  // The role is in the filter: the same user may be creating a group at this moment
+  const joined = await User.findOneAndUpdate(
+    { _id: user._id, role: 'mentee' },
+    { $set: { mentorId: mentor._id, mentorLinkStatus: 'pending' } },
+    { returnDocument: 'after' }
+  );
+  if (!joined) throw new HttpError(403, 'This action is for mentees only');
+  if (!(await confirmJoin(joined._id, mentor._id, code))) throw new HttpError(400, INVALID_CODE);
   await notify([mentor._id], 'join_request', `${user.fullName} wants to join your group`);
   if (oldMentorId && !oldMentorId.equals(mentor._id)) {
     await notify([oldMentorId], 'mentee_left', `${user.fullName} switched to another mentor and left your group`);
   }
 
-  res.json(await publicUser(user));
+  res.json(await publicUser(joined));
 });
 
 export default router;

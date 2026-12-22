@@ -1368,6 +1368,24 @@ describe('Coordinator scripts (in a separate process, on the test database)', ()
     assert.ok(!(await api('GET', '/mentor/mentees', undefined, s.sa.token)).body.approved.some((m: { id: string }) => m.id === s.sm.user.id));
   });
 
+  test('transfer-mentees: a demo account is refused as source or target', async () => {
+    const demo = await User.create({ fullName: 'Demo M', email: 'cli.demo@example.com', role: 'mentor', inviteCode: 'GRP-CLID-EMOA', isDemo: true });
+    const pupil = await User.create({ fullName: 'Demo P', email: 'cli.pupil@example.com', role: 'mentee', mentorId: demo._id, mentorLinkStatus: 'approved', isDemo: true });
+    for (const args of [
+      ['--mentee', s.sm.user.email, '--to', demo.email],
+      ['--mentee', pupil.email, '--to', s.sa.user.email],
+      ['--from', demo.email, '--to', s.sa.user.email],
+      ['--from', s.sb.user.email, '--to', demo.email],
+    ]) {
+      const r = await runScript('transferMentees.ts', args);
+      assert.notEqual(r.code, 0, r.out);
+      assert.match(r.out, /demo account/i);
+    }
+    assert.ok((await User.findById(pupil._id))!.mentorId!.equals(demo._id));
+    assert.equal(String((await User.findById(s.sm.user.id))!.mentorId), s.sb.user.id);
+    await User.deleteMany({ _id: { $in: [demo._id, pupil._id] } });
+  });
+
   test('deactivate-user: a mentor with mentees is not deactivated; a deactivated mentee loses their session immediately', async () => {
     const blocked = await runScript('deactivateUser.ts', ['--email', s.sb.user.email]);
     assert.notEqual(blocked.code, 0);

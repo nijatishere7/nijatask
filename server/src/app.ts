@@ -6,6 +6,7 @@ import { env } from './config/env';
 import { RENEWED_TOKEN_HEADER } from './middleware/auth';
 import authRoutes from './routes/auth';
 import mentorRoutes from './routes/mentor';
+import groupRoutes from './routes/group';
 import taskRoutes from './routes/tasks';
 import notificationRoutes from './routes/notifications';
 import uploadRoutes from './routes/uploads';
@@ -43,7 +44,7 @@ export const createApp = () => {
 
   // Brute-force protection: only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
   const authLimiter = limiter(20, 'Too many failed attempts. Try again in 15 minutes.', true);
-  app.use(['/api/auth/login', '/api/auth/register', '/api/auth/join-mentor', '/api/auth/change-password', '/api/auth/reset-password', '/api/auth/google'], authLimiter);
+  app.use(['/api/auth/login', '/api/auth/register', '/api/auth/join-mentor', '/api/auth/change-password', '/api/auth/reset-password', '/api/auth/google', '/api/group/invite'], authLimiter);
   // Successful registrations are not counted above: a separate, wider limit stops mass account creation from one address
   // Demo logins always succeed, so they are counted: stops a script from hammering the shared accounts
   app.post('/api/auth/demo', limiter(30, 'Too many demo logins. Try again in 15 minutes.'));
@@ -66,6 +67,7 @@ export const createApp = () => {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/mentor', mentorRoutes);
+  app.use('/api/group', groupRoutes);
   app.use('/api/tasks', taskRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/uploads', uploadRoutes);
