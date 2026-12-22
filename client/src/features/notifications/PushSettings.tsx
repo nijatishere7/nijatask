@@ -3,6 +3,7 @@ import { BellRing } from 'lucide-react';
 import { getErrorMessage } from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { currentSubscription, disablePush, enablePush, getPushConfig, isIosBrowser, pushSupported } from '../../services/push';
+import { canAddToHomeScreen } from '../../utils/platform';
 import { hintClass, panelClass, primaryButtonClass, secondaryButtonClass } from '../../components/ui';
 
 type State = 'loading' | 'hidden' | 'ios' | 'unsupported' | 'denied' | 'off' | 'on';
@@ -64,7 +65,12 @@ export function PushSettings() {
   };
 
   const message: Record<Exclude<State, 'loading' | 'hidden'>, string> = {
-    ios: 'To get notifications on iPhone: in Safari, tap Share → "Add to Home Screen", then open NijaTask from the Home Screen and come back here.',
+    // The install card is shown above this one if the browser can install the app
+    ios: `On iPhone and iPad, notifications work only in the installed app. ${
+      canAddToHomeScreen()
+        ? 'Install it first, then open it from your Home Screen and turn them on here.'
+        : 'To install it, open this page in Safari.'
+    }`,
     unsupported: 'This browser does not support notifications. Use Chrome, Edge, Firefox, or the app added to your home screen.',
     denied: 'Notifications are blocked in this browser. Allow them in the site settings, then reload the page.',
     off: 'Get new tasks, review results, comments and deadline reminders even when the app is closed.',

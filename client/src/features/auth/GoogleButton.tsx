@@ -1,11 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import axios from 'axios';
-import api, { getErrorMessage } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
-import { hintClass } from '../../components/ui';
-import { isInAppBrowser } from '../../utils/inAppBrowser';
-import type { AuthResponse } from '../../types';
-import { AUTH_TIMEOUT_MS } from './useAuthOptions';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 /** Only the parts of Google Identity Services that are used here */
 interface GoogleId {
@@ -23,11 +16,17 @@ declare global {
 }
 
 const SCRIPT_URL = 'https://accounts.google.com/gsi/client?hl=en'; // the app is in English
+/** After this long the user is told that the script did not load; if it still arrives, the button appears */
+const LOAD_PATIENCE_MS = 8000;
+const REDRAW_DELAY_MS = 150;
+/** Google's maximum */
+const MAX_WIDTH = 400;
 
 // Module level, so the script is loaded and initialized once (also under StrictMode and after revisiting the page)
 let script: Promise<GoogleId> | null = null;
 let initialized = false;
-let onCredential: (credential: string) => void = () => {};
+const ignore = () => {};
+let receive: (credential: string) => void = ignore;
 
 const loadGoogle = () =>
   (script ??= new Promise<GoogleId>((resolve, reject) => {
@@ -51,67 +50,86 @@ const watchTheme = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-/** Google's own button (a custom one is not allowed). A successful sign-in is redirected by the GuestOnly guard. */
-export function GoogleButton({ clientId, onError }: { clientId: string; onError: (message: string) => void }) {
-  const { signIn } = useAuth();
+interface Props {
+  clientId: string;
+  /** While a sign-in is running */
+  disabled: boolean;
+  onCredential: (credential: string) => void;
+  /** Shown while the script is loading */
+  placeholder: ReactNode;
+  /** Shown if the script does not load */
+  problem: ReactNode;
+}
+
+/** Google's own button (a custom one is not allowed) */
+export function GoogleButton({ clientId, disabled, onCredential, placeholder, problem }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const dark = useSyncExternalStore(watchTheme, () => darkQuery().matches);
-  const [failed, setFailed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [google, setGoogle] = useState<GoogleId | null>(null);
+  const [late, setLate] = useState(false);
 
   useEffect(() => {
-    onCredential = async (credential) => {
-      onError('');
-      setPending(true);
-      try {
-        const { data } = await api.post<AuthResponse>('/auth/google', { credential }, { timeout: AUTH_TIMEOUT_MS });
-        signIn(data.token, data.user);
-      } catch (err) {
-        const closed = axios.isAxiosError(err) && (err.response?.data as { code?: string } | undefined)?.code === 'SIGNUP_CLOSED';
-        onError(closed ? 'Sign-ups aren\'t open yet. You can try the demo.' : getErrorMessage(err));
-        setPending(false);
-      }
+    // Google's window can stay open while the user chooses the demo: its answer must not start a second sign-in
+    receive = disabled ? ignore : onCredential;
+    return () => {
+      receive = ignore;
     };
-  }, [signIn, onError]);
+  }, [disabled, onCredential]);
 
   useEffect(() => {
     let alive = true;
+    const timer = setTimeout(() => setLate(true), LOAD_PATIENCE_MS);
     loadGoogle().then(
-      (google) => {
-        const parent = box.current;
-        if (!alive || !parent) return;
+      (loaded) => {
+        if (!alive) return;
+        clearTimeout(timer);
         if (!initialized) {
-          google.initialize({ client_id: clientId, callback: (r) => onCredential(r.credential), ux_mode: 'popup' });
+          loaded.initialize({ client_id: clientId, callback: (r) => receive(r.credential), ux_mode: 'popup' });
           initialized = true;
         }
-        parent.replaceChildren(); // drawn again when the theme changes
-        google.renderButton(parent, {
-          theme: dark ? 'filled_black' : 'outline',
-          size: 'large',
-          text: 'continue_with',
-          width: Math.min(parent.clientWidth, 400), // 400 is Google's maximum
-        });
+        setGoogle(loaded);
       },
       () => {
-        if (alive) setFailed(true);
+        if (alive) setLate(true);
       }
     );
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
-  }, [clientId, dark]);
+  }, [clientId]);
+
+  // Drawn again when the theme or the width changes (a rotated phone): the button itself cannot stretch
+  useEffect(() => {
+    const parent = box.current;
+    if (!google || !parent) return;
+    let drawnWidth = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const draw = () => {
+      const width = Math.min(parent.clientWidth, MAX_WIDTH);
+      if (width === 0 || width === drawnWidth) return;
+      drawnWidth = width;
+      parent.replaceChildren();
+      google.renderButton(parent, { theme: dark ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', width });
+    };
+    draw();
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(draw, REDRAW_DELAY_MS);
+    });
+    observer.observe(parent);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [google, dark]);
 
   return (
     <>
-      {/* The height of the button is reserved; the light colour scheme stops a white box behind Google's frame in dark mode */}
-      {!failed && <div ref={box} className="flex justify-center min-h-11 [color-scheme:light]" />}
-      <p role="status" className={`${hintClass} text-center`}>
-        {failed && 'Google sign-in couldn\'t load. Check your connection or content blocker, then reload the page.'}
-        {pending && 'Signing in…'}
-      </p>
-      {isInAppBrowser(navigator.userAgent) && (
-        <p className={`${hintClass} text-center mt-2`}>If the Google button doesn't appear, open this page in your browser.</p>
-      )}
+      {!google && (late ? problem : placeholder)}
+      {/* The light colour scheme stops a white box behind Google's frame in dark mode; inert also reaches into the frame */}
+      <div ref={box} inert={disabled}
+        className={`flex justify-center [color-scheme:light] ${google ? 'min-h-11' : ''} ${disabled ? 'opacity-50' : ''}`} />
     </>
   );
 }

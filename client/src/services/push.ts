@@ -1,15 +1,11 @@
 import api from './api';
+import { isInstalled, isIos } from '../utils/platform';
 
 /** The browser supports push and the service worker is registered (only in a production build) */
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /** iPhone/iPad: push only works in an app installed with "Add to Home Screen" (iOS 16.4+) */
-export const isIosBrowser = () => {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return ios && !standalone;
-};
+export const isIosBrowser = () => isIos() && !isInstalled();
 
 export const getPushConfig = () => api.get<{ enabled: boolean; publicKey: string | null }>('/push/config').then((r) => r.data);
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, matchPath, useLocation } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PATHS, returnPath } from './paths';
 import { primaryButtonClass } from '../components/ui';
+import { WelcomePage } from '../pages/WelcomePage';
 
 const FullScreenLoader = () => (
   <div className="min-h-dvh bg-ground text-muted flex items-center justify-center text-sm" role="status">
@@ -81,6 +82,8 @@ export function RequireAuth() {
 
   if (loading) return <FullScreenLoader />;
   if (!user && offline) return <OfflineScreen />;
+  // An invite keeps its own address: it survives a reload and can be opened from an app in a real browser
+  if (!user && matchPath(PATHS.join, location.pathname)) return <WelcomePage />;
   if (!user) return <Navigate to={PATHS.login} replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }

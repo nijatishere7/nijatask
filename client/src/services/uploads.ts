@@ -67,6 +67,10 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
 };
 
 const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<void> => {
+  const cancelled = () => new Error(`Upload of "${file.name}" was cancelled`);
+  // Cancelled while the signature was requested: aborting a request that was not sent fires no event
+  if (signal?.aborted) throw cancelled();
+
   const form = new FormData();
   Object.entries(sign.fields).forEach(([k, v]) => form.append(k, v));
   form.append('file', file);
@@ -103,9 +107,8 @@ const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: nu
     };
     xhr.onabort = () => {
       done();
-      reject(new Error(stalled ? `Could not upload "${file.name}": the connection did not respond for 1 minute. Try again` : `Upload of "${file.name}" was cancelled`));
+      reject(stalled ? new Error(`Could not upload "${file.name}": the connection did not respond for 1 minute. Try again`) : cancelled());
     };
-    if (signal?.aborted) return onCancel();
     signal?.addEventListener('abort', onCancel);
     xhr.send(form);
   });

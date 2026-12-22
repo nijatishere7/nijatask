@@ -4,6 +4,7 @@ import { PATHS } from '../routes/paths';
 import { BookOpen, ChevronRight, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { hintClass, panelClass } from '../components/ui';
 import { JoinCodeForm } from '../features/group/JoinCodeForm';
+import { InstallCard } from '../features/install/InstallCard';
 import { PushSettings } from '../features/notifications/PushSettings';
 import { EditName } from '../features/account/EditName';
 import { DangerZone } from '../features/account/DangerZone';
@@ -37,6 +38,7 @@ export function ProfilePage() {
       </section>
 
       <div className="space-y-6 min-w-0">
+        <InstallCard />
         {user.isDemo ? (
           <p className={`p-5 sm:p-6 ${panelClass} ${hintClass}`}>
             Demo accounts are shared, so they can’t be renamed or deleted, and push notifications are disabled.

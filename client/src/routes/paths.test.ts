@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinPath, returnPath } from './paths';
+import { groupCodeFrom, joinPath, returnPath } from './paths';
 
 describe('returnPath', () => {
   it('keeps a page of this site, with its search and hash', () => {
@@ -43,5 +43,17 @@ describe('joinPath', () => {
   it('accepts a code as people type it', () => {
     expect(joinPath(' grp-7kq2-x9pa ')).toBe('/join/GRP-7KQ2-X9PA');
     expect(joinPath('GRP 7KQ2/?#')).toBe('/join/GRP7KQ2%2F%3F%23');
+  });
+});
+
+describe('groupCodeFrom', () => {
+  it('takes the code out of a pasted invite link', () => {
+    expect(groupCodeFrom('https://nijatask.example/join/GRP-7KQ2-X9PA')).toBe('GRP-7KQ2-X9PA');
+    expect(groupCodeFrom(' https://nijatask.example/join/grp-7kq2-x9pa?utm=chat ')).toBe('GRP-7KQ2-X9PA');
+  });
+
+  it('leaves a typed code as it is, in capitals', () => {
+    expect(groupCodeFrom('grp-7kq2')).toBe('GRP-7KQ2');
+    expect(groupCodeFrom('')).toBe('');
   });
 });

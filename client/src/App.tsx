@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
 import { PATHS } from './routes/paths';
 import { GuestOnly, RequireAuth, ToSignIn } from './routes/guards';
-import { LoginPage } from './pages/AuthPages';
+import { WelcomePage } from './pages/WelcomePage';
 import { TasksPage } from './pages/TasksPage';
 import { GroupPage } from './pages/GroupPage';
 import { JoinPage } from './pages/JoinPage';
@@ -18,7 +18,7 @@ export default function App() {
       <Route path={PATHS.guide} element={<GuidePage />} />
 
       <Route element={<GuestOnly />}>
-        <Route path={PATHS.login} element={<LoginPage />} />
+        <Route path={PATHS.login} element={<WelcomePage />} />
       </Route>
 
       {/* Pages of the old password sign-in: links and bookmarks to them must keep working */}

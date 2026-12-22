@@ -31,9 +31,9 @@ export function SoloGroupPanel() {
       </section>
 
       <section className={`p-5 sm:p-6 ${panelClass}`}>
-        <h2 className="text-lg font-semibold">Join with a code</h2>
-        <p className={`${hintClass} mt-1 mb-4`}>Get the code from your mentor. You join after they approve your request.</p>
-        <JoinCodeForm label="Group code" />
+        <h2 className="text-lg font-semibold">Join a group</h2>
+        <p className={`${hintClass} mt-1 mb-4`}>Get the code or the invite link from your mentor. You join after they approve your request.</p>
+        <JoinCodeForm label="Group code or invite link" />
       </section>
     </div>
   );
