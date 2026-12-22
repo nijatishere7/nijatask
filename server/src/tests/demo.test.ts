@@ -13,6 +13,7 @@ import { createApp } from '../app';
 import { storage } from '../services/storage';
 import { resetDemo, isDemoDatabaseName, DEMO_EMAILS } from '../services/demo';
 import User from '../models/User';
+import { signToken } from '../middleware/auth';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import Notification from '../models/Notification';
@@ -139,6 +140,32 @@ describe('demo mode', () => {
     assert.equal(b.status, 403);
     assert.equal(b.body.code, 'DEMO_READ_ONLY');
     assert.equal((await api('GET', '/auth/me', undefined, e.token)).body.mentorLinkStatus, 'approved');
+  });
+
+  test('a real person cannot register into the demo group', async () => {
+    const m = await demoLogin('mentor');
+    const r = await api('POST', '/auth/register', {
+      fullName: 'Real Person',
+      email: 'real.person@example.com',
+      password: 'Password123!',
+      role: 'mentee',
+      code: m.user.inviteCode,
+    });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.message, "This is the demo group and can't be joined.");
+    assert.equal(await User.countDocuments({ email: 'real.person@example.com' }), 0);
+  });
+
+  test('a real mentee cannot switch to the demo group', async () => {
+    const m = await demoLogin('mentor');
+    const user = await User.create({ fullName: 'Real Mentee', email: 'real.mentee@example.com', passwordHash: 'unused', role: 'mentee' });
+    const r = await api('POST', '/auth/join-mentor', { code: m.user.inviteCode }, signToken(user));
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.message, "This is the demo group and can't be joined.");
+    const after = await User.findById(user._id);
+    assert.equal(after!.mentorLinkStatus, 'none');
+    assert.equal(after!.mentorId, null);
+    await user.deleteOne();
   });
 
   test('push subscriptions are blocked on demo accounts (guard runs before the push-disabled check)', async () => {

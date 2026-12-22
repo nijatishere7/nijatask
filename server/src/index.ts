@@ -7,7 +7,7 @@ import { startReminderScheduler } from './services/reminders';
 const start = async () => {
   // Without TRUST_PROXY behind a proxy, all users look like one IP and the login limiter blocks everyone
   if (env.isProduction && !process.env.TRUST_PROXY?.trim()) {
-    throw new Error('TRUST_PROXY is not set: use 1 behind Render/Railway/Nginx, 0 on a server exposed directly to the internet');
+    throw new Error('TRUST_PROXY is not set: use the number of proxies in front of the server (0 if it is exposed directly to the internet), see docs/OPERATIONS.md');
   }
   await connectDB();
   console.log('MongoDB connected');

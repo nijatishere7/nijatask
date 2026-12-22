@@ -86,6 +86,14 @@ const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEq
 
 const INVALID_CODE = 'Code is invalid or has expired';
 
+/** The active mentor behind a group code. The demo group is refused: every visitor sees its code, its members and their emails. */
+const findMentorByCode = async (code: string): Promise<UserDoc> => {
+  const mentor = await User.findOne({ role: 'mentor', inviteCode: code, deactivatedAt: null });
+  if (!mentor) throw new HttpError(400, INVALID_CODE);
+  if (mentor.isDemo) throw new HttpError(400, "This is the demo group and can't be joined.");
+  return mentor;
+};
+
 const authResponse = async (res: Response, user: UserDoc, status = 200) => {
   res.status(status).json({ token: signToken(user), user: await publicUser(user) });
 };
@@ -95,11 +103,11 @@ router.post('/register', async (req, res) => {
   const { fullName, email, password, role, code } = parse(registerSchema, req.body);
 
   // The code is checked first: only someone with a valid code can find out whether the email is registered
-  const codeValid =
-    role === 'mentor'
-      ? await MentorInvite.exists({ codeHash: hashCode(code), usedAt: null, expiresAt: { $gt: new Date() } })
-      : await User.exists({ role: 'mentor', inviteCode: code, deactivatedAt: null });
-  if (!codeValid) throw new HttpError(400, INVALID_CODE);
+  if (role === 'mentee') {
+    await findMentorByCode(code);
+  } else if (!(await MentorInvite.exists({ codeHash: hashCode(code), usedAt: null, expiresAt: { $gt: new Date() } }))) {
+    throw new HttpError(400, INVALID_CODE);
+  }
 
   if (await User.exists({ email })) {
     throw new HttpError(409, 'An account with this email already exists');
@@ -135,8 +143,7 @@ router.post('/register', async (req, res) => {
     return;
   }
 
-  const mentor = await User.findOne({ role: 'mentor', inviteCode: code, deactivatedAt: null });
-  if (!mentor) throw new HttpError(400, INVALID_CODE);
+  const mentor = await findMentorByCode(code);
 
   const user = await User.create({
     fullName,
@@ -249,8 +256,7 @@ router.post('/join-mentor', protect, forbidDemo, async (req: AuthRequest, res) =
   }
 
   const { code } = parse(joinMentorSchema, req.body);
-  const mentor = await User.findOne({ role: 'mentor', inviteCode: code, deactivatedAt: null });
-  if (!mentor) throw new HttpError(400, INVALID_CODE);
+  const mentor = await findMentorByCode(code);
 
   if (user.mentorId?.equals(mentor._id) && user.mentorLinkStatus !== 'none') {
     throw new HttpError(400, 'You have already joined this mentor or your request is pending');

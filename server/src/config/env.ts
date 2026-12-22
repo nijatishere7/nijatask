@@ -31,7 +31,7 @@ export const env = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
-  // Set to 1 if the server runs behind a reverse proxy (Render, Railway, Nginx)
+  // Number of reverse proxies in front of the server (docs/OPERATIONS.md, "Rate limits and TRUST_PROXY")
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
   // File uploads (Cloudinary). If any of the three is missing, attachments are disabled and everything else works.
   cloudinary: cloudinaryConfig(),

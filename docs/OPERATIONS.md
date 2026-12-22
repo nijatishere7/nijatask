@@ -60,7 +60,16 @@ All scripts connect to the database in `.env`.
 - Root `server`.
 - Build: `npm ci --include=dev && npm run build`.
 - Start: `npm start`.
-- Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY=1`. All variables are documented in `server/.env.example`.
+- Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY` (see below). All variables are documented in `server/.env.example`.
+
+#### Rate limits and TRUST_PROXY
+
+Rate limits count requests per visitor address. `TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.
+
+- **Too low:** the server sees a proxy's address, so visitors share one limit and one person can block sign-in for others.
+- **Too high:** a visitor can fake their address with an `X-Forwarded-For` header and avoid the limits.
+
+To check it, open `/api/health` and look at the `pk` value in the `RateLimit-Policy` response header. It must stay the same for repeated requests from one network, differ on another network (Wi-Fi and mobile data), and not change when the request sends its own `X-Forwarded-For` header.
 
 Generate `JWT_SECRET`:
 
