@@ -1,4 +1,4 @@
-import User from '../models/User';
+import User, { findOneByEmail } from '../models/User';
 import { emailSchema, fullNameSchema } from '../routes/auth';
 
 export interface UserChange {
@@ -13,7 +13,7 @@ export const updateUser = async (
   next: { fullName?: string; email?: string },
   apply: boolean
 ): Promise<UserChange[]> => {
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  const user = await findOneByEmail(email);
   if (!user) throw new Error(`No user found with ${email}`);
 
   const changes: UserChange[] = [];

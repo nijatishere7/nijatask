@@ -2,6 +2,7 @@ import { Router, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import User, { type UserDoc } from '../models/User';
+import { google } from '../services/google';
 import MentorInvite from '../models/MentorInvite';
 import { protect, signToken, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, parse } from '../utils/http';
@@ -46,7 +47,7 @@ const codeSchema = z
 export const fullNameSchema = z
   .string({ message: 'Enter your full name' })
   .trim()
-  .min(3, { message: 'Full name must be at least 3 characters' })
+  .min(1, { message: 'Enter your full name' })
   .max(80, { message: 'Full name is too long' });
 
 const registerSchema = z.object({
@@ -71,6 +72,8 @@ const changePasswordSchema = z.object({
 
 const demoSchema = z.object({ role: z.enum(['mentor', 'mentee'], { message: 'Invalid role' }) });
 
+const googleSchema = z.object({ credential: z.string({ message: 'Google sign-in failed. Try again.' }).min(1).max(5000) });
+
 const joinMentorSchema = z.object({ code: codeSchema });
 
 const resetPasswordSchema = z.object({
@@ -85,6 +88,9 @@ const INVALID_RESET = 'Email or code is invalid, or the code has expired. Ask yo
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 const INVALID_CODE = 'Code is invalid or has expired';
+
+/** Password sign-in and reset look only here: a Google account with the same email never gets in the way */
+const findPasswordUser = (email: string) => User.findOne({ email, passwordHash: { $exists: true } });
 
 /** The active mentor behind a group code. The demo group is refused: every visitor sees its code, its members and their emails. */
 const findMentorByCode = async (code: string): Promise<UserDoc> => {
@@ -161,7 +167,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const { email, password } = parse(loginSchema, req.body);
 
-  const user = await User.findOne({ email });
+  const user = await findPasswordUser(email);
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) {
     throw new HttpError(401, 'Email or password is incorrect');
@@ -171,6 +177,47 @@ router.post('/login', async (req, res) => {
   }
 
   await authResponse(res, user);
+});
+
+// What the login page can offer
+router.get('/options', (_req, res) => {
+  res.json({ demo: env.demoMode, googleClientId: env.googleClientId, signupOpen: env.signupOpen });
+});
+
+/** The account of a Google user, made on the first sign-in. The identity is `sub`: an account is never matched by email. */
+const findOrCreateGoogleUser = async (sub: string, email: string, name: string) => {
+  const existing = await User.findOne({ googleId: sub });
+  if (existing) return { user: existing, created: false };
+  if (!env.signupOpen) throw new HttpError(403, 'Sign-ups are closed at the moment.', 'SIGNUP_CLOSED');
+
+  const fullName = (name.trim() || email.split('@')[0]).slice(0, 80);
+  try {
+    const user = await User.create({ googleId: sub, email, fullName, role: 'mentee' });
+    return { user, created: true };
+  } catch (err) {
+    // A second sign-in at the same moment (two tabs) has just made the account
+    const user = (err as { code?: number }).code === 11000 ? await User.findOne({ googleId: sub }) : null;
+    if (!user) throw err;
+    return { user, created: false };
+  }
+};
+
+// Sign in (or up) with a Google ID token
+router.post('/google', async (req, res) => {
+  if (!google.enabled) throw new HttpError(404, 'Route not found');
+  const { credential } = parse(googleSchema, req.body);
+  const profile = await google.verify(credential);
+  if (!profile) throw new HttpError(401, 'Google sign-in failed. Try again.');
+
+  const email = profile.email.trim().toLowerCase();
+  const { user, created } = await findOrCreateGoogleUser(profile.sub, email, profile.name);
+  if (user.deactivatedAt) throw new HttpError(403, 'Your account has been deactivated.');
+  if (user.email !== email) {
+    user.email = email;
+    await user.save();
+  }
+
+  await authResponse(res, user, created ? 201 : 200);
 });
 
 // Demo: is the one-click demo available (the login page shows the buttons only if so)
@@ -190,7 +237,7 @@ router.post('/demo', async (req, res) => {
 // Set a new password with the code from the mentor (no sign-in required). On success all old sessions are closed.
 router.post('/reset-password', async (req, res) => {
   const { email, code, newPassword } = parse(resetPasswordSchema, req.body);
-  const user = await User.findOne({ email });
+  const user = await findPasswordUser(email);
   if (!user?.resetCodeHash || !user.resetCodeExpiresAt || user.resetCodeExpiresAt.getTime() < Date.now()) {
     throw new HttpError(400, INVALID_RESET);
   }
@@ -230,7 +277,7 @@ router.post('/change-password', protect, forbidDemo, async (req: AuthRequest, re
   const user = currentUser(req);
   const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
 
-  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+  if (!user.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
     throw new HttpError(400, 'Current password is incorrect');
   }
   if (currentPassword === newPassword) {

@@ -1,4 +1,4 @@
-import User from '../models/User';
+import User, { findOneByEmail } from '../models/User';
 import PushSubscription from '../models/PushSubscription';
 import { requireArg, runCli } from './_cli';
 
@@ -7,7 +7,7 @@ const USAGE = 'npm run deactivate-user -- --email name@example.com [--undo]';
 /** Closes an account without deleting it: login is blocked, task and progress history stay */
 runCli(USAGE, { email: { type: 'string' }, undo: { type: 'boolean' } }, async (values) => {
   const email = requireArg(values, 'email', USAGE).toLowerCase();
-  const user = await User.findOne({ email });
+  const user = await findOneByEmail(email);
   if (!user) throw new Error(`No user found with email ${email}`);
 
   if (values.undo) {

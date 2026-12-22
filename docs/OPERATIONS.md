@@ -62,6 +62,12 @@ All scripts connect to the database in `.env`.
 - Start: `npm start`.
 - Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY` (see below). All variables are documented in `server/.env.example`.
 
+#### Google sign-in
+
+- `GOOGLE_CLIENT_ID`: OAuth client ID (Web application) from Google Cloud, with the frontend origins as authorised JavaScript origins. If empty, `POST /api/auth/google` returns 404.
+- `SIGNUP_OPEN=1` lets new people create an account. Otherwise only existing accounts sign in (403 `SIGNUP_CLOSED`).
+- Accounts are identified by Google's account ID, not the email, so two accounts can show the same email. The CLI scripts refuse an email that matches more than one account and list their IDs.
+
 #### Rate limits and TRUST_PROXY
 
 Rate limits count requests per visitor address. `TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.

@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import User from '../models/User';
+import { findOneByEmail } from '../models/User';
 import { generateTempPassword } from '../utils/codes';
 import { requireArg, runCli } from './_cli';
 
@@ -7,8 +7,9 @@ const USAGE = 'npm run reset-password -- --email name@example.com';
 
 runCli(USAGE, { email: { type: 'string' } }, async (values) => {
   const email = requireArg(values, 'email', USAGE).toLowerCase();
-  const user = await User.findOne({ email });
-  if (!user) throw new Error(`No user found with email ${email}`);
+  // Google accounts have no password to reset
+  const user = await findOneByEmail(email, { passwordHash: { $exists: true } });
+  if (!user) throw new Error(`No password account found with email ${email}`);
 
   const tempPassword = generateTempPassword();
   user.passwordHash = await bcrypt.hash(tempPassword, 12);

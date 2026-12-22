@@ -39,6 +39,10 @@ export const env = {
   vapid: vapidConfig(),
   // Secret key that lets an external scheduler (cron-job.org etc.) trigger internal jobs. The endpoint is disabled when empty.
   cronSecret: cronSecret(),
+  // Sign in with Google: the OAuth client ID (public, but different per deployment). Disabled when empty.
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
+  // 1 = new accounts can be created with Google; existing accounts can always sign in
+  signupOpen: process.env.SIGNUP_OPEN?.trim() === '1',
   // Public demo: one-click demo accounts and the daily reset endpoint (POST /api/internal/reset-demo)
   demoMode: process.env.DEMO_MODE?.trim() === '1',
 };

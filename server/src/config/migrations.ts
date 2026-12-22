@@ -7,6 +7,18 @@ import type { Types } from 'mongoose';
  * Adapts data left over from older versions to the current schema. Every step is harmless if it runs again.
  */
 export const runMigrations = async (): Promise<void> => {
+  // 0) Email used to be unique for every account; Google accounts can share one. No collection yet = nothing to drop.
+  const indexes = await User.collection.indexes().catch((err: { codeName?: string }) => {
+    if (err.codeName === 'NamespaceNotFound') return [];
+    throw err;
+  });
+  if (indexes.some((i) => i.name === 'email_1' && i.unique)) {
+    await User.collection.dropIndex('email_1');
+    console.log('[migration] the unique email index was dropped');
+  }
+  // Built before requests are served: the unique indexes are what stops two accounts being made at once
+  await User.createIndexes();
+
   // 1) Mentees used to be linked to a mentor directly by code: existing links count as approved
   const linked = await User.updateMany(
     { role: 'mentee', mentorId: { $ne: null }, mentorLinkStatus: { $exists: false } },

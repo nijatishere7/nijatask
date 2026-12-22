@@ -1254,7 +1254,7 @@ describe('update-user script', () => {
 
     await assert.rejects(updateUser(oldEmail, { email: b.user.email }, true), /already used by another account/);
     await assert.rejects(updateUser(oldEmail, { email: 'invalid' }, true), /not valid/);
-    await assert.rejects(updateUser(oldEmail, { fullName: 'A' }, true), /at least 3/);
+    await assert.rejects(updateUser(oldEmail, { fullName: '   ' }, true), /Enter your full name/);
     await assert.rejects(updateUser('missing@example.com', { fullName: 'Priya Shah' }, true), /No user found/);
 
     await updateUser(oldEmail, { fullName: 'Sam Lee', email: 'sam.lee@example.com' }, true);

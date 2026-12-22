@@ -1,4 +1,4 @@
-import User from '../models/User';
+import User, { findOneByEmail } from '../models/User';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import Notification from '../models/Notification';
@@ -10,7 +10,7 @@ const USAGE = 'npm run delete-user -- --email name@example.com [--yes]';
 
 runCli(USAGE, { email: { type: 'string' }, yes: { type: 'boolean' } }, async (values) => {
   const email = requireArg(values, 'email', USAGE).toLowerCase();
-  const user = await User.findOne({ email });
+  const user = await findOneByEmail(email);
   if (!user) throw new Error(`No user found with email ${email}`);
 
   if (user.role === 'mentor') {
