@@ -67,7 +67,9 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 
 #### Rate limits and TRUST_PROXY
 
-Rate limits count requests per visitor address. `TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.
+The general API limit is 600 requests per 15 minutes. A signed-in request (a token with a valid signature that has not expired) is counted per user and address, so people behind one school or office address do not share it; everything else is counted per address. The stricter limits on sign-in, demo logins, group codes and browser error reports are always per address.
+
+`TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.
 
 - **Too low:** the server sees a proxy's address, so visitors share one limit and one person can block sign-in for others.
 - **Too high:** a visitor can fake their address with an `X-Forwarded-For` header and avoid the limits.

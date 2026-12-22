@@ -25,20 +25,39 @@ export const signToken = (user: UserDoc): string =>
     algorithm: 'HS256',
   });
 
+/** The token of the request's Authorization header, if it has one */
+const bearerToken = (req: Request): string | null => {
+  const header = req.headers.authorization;
+  return header?.startsWith('Bearer ') ? header.slice(7) : null;
+};
+
+/** What a token says if its signature and expiry are valid, else null. No database read. */
+const verifyToken = (token: string): TokenPayload | null => {
+  try {
+    return jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] }) as TokenPayload;
+  } catch {
+    return null;
+  }
+};
+
+/** The user ID of a request that carries a genuine token. For counting requests, not for access: that is `protect`. */
+export const tokenUserId = (req: Request): string | null => {
+  const token = bearerToken(req);
+  return token ? (verifyToken(token)?.sub ?? null) : null;
+};
+
 /**
  * Verifies the token and reads the user from the database on EVERY request.
  * This way role, mentor link and token version changes take effect immediately.
  */
 export const protect = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) {
+  const token = bearerToken(req);
+  if (token === null) {
     throw new HttpError(401, 'Sign in required');
   }
 
-  let payload: TokenPayload;
-  try {
-    payload = jwt.verify(header.slice(7), env.jwtSecret, { algorithms: ['HS256'] }) as TokenPayload;
-  } catch {
+  const payload = verifyToken(token);
+  if (!payload) {
     throw new HttpError(401, 'Your session has expired, please sign in again');
   }
 

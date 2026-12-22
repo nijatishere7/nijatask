@@ -1,9 +1,9 @@
-import express from 'express';
+import express, { type Request } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
 import { env } from './config/env';
-import { RENEWED_TOKEN_HEADER } from './middleware/auth';
+import { RENEWED_TOKEN_HEADER, tokenUserId } from './middleware/auth';
 import authRoutes from './routes/auth';
 import mentorRoutes from './routes/mentor';
 import groupRoutes from './routes/group';
@@ -23,16 +23,26 @@ const clientErrorSchema = z.object({
 });
 
 // shortcut: counters live in process memory, so each server instance has its own limit; switch to a Redis/Mongo store when running several instances
-const limiter = (limit: number, message: string, skipSuccessfulRequests = false) =>
+const limiter = (limit: number, message: string, options: Partial<Options> = {}) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { message },
-    skipSuccessfulRequests,
     skip: () => env.isTest,
+    ...options,
   });
+
+/**
+ * Signed-in requests are counted per user and address, so that a class or an office behind one address does not share
+ * one allowance. The address stays in the key: demo visitors share accounts. A token that is not genuine counts as none.
+ */
+export const apiLimitKey = (req: Request): string => {
+  const address = ipKeyGenerator(req.ip!);
+  const userId = tokenUserId(req);
+  return userId ? `${userId}@${address}` : address;
+};
 
 export const createApp = () => {
   const app = express();
@@ -43,13 +53,13 @@ export const createApp = () => {
   app.use(express.json({ limit: '50kb' }));
 
   // Brute-force protection: only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
-  const authLimiter = limiter(20, 'Too many failed attempts. Try again in 15 minutes.', true);
+  const authLimiter = limiter(20, 'Too many failed attempts. Try again in 15 minutes.', { skipSuccessfulRequests: true });
   app.use(['/api/auth/join-mentor', '/api/auth/google', '/api/group/invite'], authLimiter);
   // Demo logins always succeed, so they are counted: stops a script from hammering the shared accounts
   app.post('/api/auth/demo', limiter(30, 'Too many demo logins. Try again in 15 minutes.'));
   // Successful sign-ins are not counted above: a separate, wider limit stops mass account creation from one address
   app.use('/api/auth/google', limiter(60, 'Too many sign-ins from this network. Try again in 15 minutes.'));
-  app.use('/api', limiter(600, 'Too many requests. Try again in a little while.'));
+  app.use('/api', limiter(600, 'Too many requests. Try again in a little while.', { keyGenerator: apiLimitKey }));
 
   // Monitoring (UptimeRobot, Render health check): the database connection is checked too, 503 if it is down
   app.get('/api/health', (_req, res) => {
