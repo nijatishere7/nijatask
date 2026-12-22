@@ -11,7 +11,7 @@ Server (from the repo root):
 ```powershell
 cd server; npm install; copy .env.example .env   # then fill in .env
 npm run dev          # uses the database in .env
-npm run dev:memory   # temporary in-memory DB (prints mentor codes); with DEMO_MODE=1 it also seeds demo data
+npm run dev:memory   # temporary in-memory DB (prints mentor codes and test session tokens); with DEMO_MODE=1 it also seeds demo data
 ```
 
 Client (in a second terminal started at the repo root):

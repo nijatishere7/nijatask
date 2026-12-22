@@ -72,7 +72,7 @@ $env:DEMO_MODE='1'; $env:JWT_SECRET='<paste the generated secret>'; $env:MONGO_U
 
 `npm run dev:memory` only needs `JWT_SECRET` (32+ characters) and `MONGO_URI` to be set, because the config requires them; the connection string is ignored in favour of the in-memory database. `DEMO_MODE=1` seeds demo data and enables the one-click demo buttons. You can put these variables in `server/.env` instead (copy `server/.env.example`). On bash use `DEMO_MODE=1 JWT_SECRET=... MONGO_URI=mongodb://unused npm run dev:memory`.
 
-The server prints three mentor invite codes and listens on `http://localhost:5000`. All data is lost when it stops.
+The server prints three mentor invite codes and session tokens for a solo user, a mentor and a mentee (put one in the browser's `localStorage` under `nijatask_token` and reload), and listens on `http://localhost:5000`. All data is lost when it stops.
 
 Client, in a second terminal started at the repo root:
 
@@ -125,8 +125,8 @@ PRODUCT.md, DESIGN.md  product context and design system
 | `/login`, `/register` | Sign in, sign up with a group code or mentor invite code |
 | `/reset-password` | Password recovery with a one-time code |
 | `/change-password` | Forced password change after a temporary password |
-| `/waiting` | Waiting for the mentor's approval |
-| `/group` | Mentor: group code, join requests, mentee progress, reset codes |
+| `/group` | Create a group or join one with a code; mentor: invite link, join requests, mentee progress, reset codes; mentee: their mentor, leaving the group |
+| `/join/<code>` | Invite link: whose group it is, and sending a join request |
 | `/profile` | Account settings, password, push preferences |
 | `/guide` | User guide (install, notifications, file limits) |
 | `/privacy` | Privacy notice |

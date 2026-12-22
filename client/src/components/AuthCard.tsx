@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { panelClass } from './ui';
 import { Wordmark } from './Wordmark';
 
-/** Shared frame for single-card pages such as login, register and waiting */
+/** Shared frame for single-card pages such as login, register and join */
 export function AuthCard({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-ground text-ink flex flex-col items-center justify-center gap-5 sm:gap-6 p-4 safe-x">

@@ -21,7 +21,7 @@ import {
   type Bucket,
   type FocusSection,
 } from '../features/tasks/taskMeta';
-import { useNow, useTaskData } from '../features/tasks/useTaskData';
+import { membershipOf, useNow, useTaskData } from '../features/tasks/useTaskData';
 
 const isTaskType = (v: string | null): v is TaskType => v === 'group' || v === 'private' || v === 'personal';
 const isFocusSection = (v: string | null): v is FocusSection => v === 'review' || v === 'overdue' || v === 'soon';
@@ -31,7 +31,8 @@ const fold = (s: string) =>
 
 export function TasksPage() {
   const user = useCurrentUser();
-  const { tasks, menteesProgress, archivedCount, loading, failed, retry, reload } = useTaskData(user.role);
+  const { tasks, menteesProgress, archivedCount, loading, failed, retry, reload } = useTaskData(user);
+  const inMentorsGroup = user.mentorLinkStatus === 'approved';
   const now = useNow();
 
   // The selected filter is kept in the URL (?type=group), so it survives a reload or a shared link
@@ -101,6 +102,13 @@ export function TasksPage() {
 
   // Archive: old completed tasks are loaded only when opened
   const [archive, setArchive] = useState<TaskItem[] | null>(null);
+  // After joining or leaving a group the archive holds other tasks (updated during render, not in an effect)
+  const membership = membershipOf(user);
+  const [archiveOf, setArchiveOf] = useState(membership);
+  if (archiveOf !== membership) {
+    setArchiveOf(membership);
+    setArchive(null);
+  }
   const loadArchive = () =>
     api
       .get<TaskItem[]>('/tasks', { params: { archive: 1 } })
@@ -220,7 +228,7 @@ export function TasksPage() {
         onClick={() => setCreateOpen((o) => !o)}
         className={`lg:hidden w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-semibold cursor-pointer hover:bg-surface-2 ${panelClass}`}>
         <Plus className={`w-4 h-4 text-primary-ink transition-transform ${createOpen ? 'rotate-45' : ''}`} aria-hidden />
-        {user.role === 'mentor' ? 'New task' : 'Add a personal task'}
+        {inMentorsGroup ? 'Add a personal task' : 'New task'}
         <ChevronDown className={`ml-auto w-4 h-4 text-muted transition-transform ${createOpen ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
@@ -325,7 +333,9 @@ export function TasksPage() {
                 : filter === 'all'
                 ? user.role === 'mentor'
                   ? 'No tasks yet. Create the first one with the "New task" form.'
-                  : 'No tasks yet. They will appear here when your mentor assigns one.'
+                  : inMentorsGroup
+                  ? 'No tasks yet. They will appear here when your mentor assigns one.'
+                  : 'No tasks yet. Add your first one.'
                 : 'There are no tasks of this type.'}
             </div>
           ) : (
@@ -351,7 +361,7 @@ export function TasksPage() {
           )}
 
           {!loading && !section && archivedCount > 0 && (
-            <details className="group" open={needle !== '' && archive !== null ? true : undefined}
+            <details key={membership} className="group" open={needle !== '' && archive !== null ? true : undefined}
               onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && archive === null && loadArchive()}>
               <summary className="-mx-2 flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold text-muted hover:text-ink hover:bg-surface-2 transition-colors [&::-webkit-details-marker]:hidden">
                 <ChevronDown className="w-4 h-4 transition-transform -rotate-90 group-open:rotate-0" aria-hidden />

@@ -1,18 +1,17 @@
-import React, { useState } from 'react';
-import api, { getErrorMessage } from '../services/api';
-import { useAuth, useCurrentUser } from '../context/AuthContext';
+import { useCurrentUser } from '../context/AuthContext';
 import { useFeedback } from '../context/FeedbackContext';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { Link } from 'react-router-dom';
 import { PATHS } from '../routes/paths';
 import { BookOpen, ChevronRight, ShieldCheck, type LucideIcon } from 'lucide-react';
-import { hintClass, inputClass, labelClass, panelClass, secondaryButtonClass } from '../components/ui';
-import type { User } from '../types';
+import { hintClass, panelClass } from '../components/ui';
+import { JoinCodeForm } from '../features/group/JoinCodeForm';
 import { PushSettings } from '../features/notifications/PushSettings';
 
 export function ProfilePage() {
   const user = useCurrentUser();
   const { success } = useFeedback();
+  const inMentorsGroup = user.mentorLinkStatus === 'approved';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -22,8 +21,8 @@ export function ProfilePage() {
         <dl className="text-sm divide-y divide-line">
           <Row label="Full name" value={user.fullName} />
           <Row label="Email" value={user.email} />
-          <Row label="Role" value={user.role === 'mentor' ? 'Mentor' : 'Mentee'} />
-          {user.role === 'mentee' && <Row label="Mentor" value={user.mentorName ?? '—'} />}
+          {(user.role === 'mentor' || inMentorsGroup) && <Row label="Role" value={user.role === 'mentor' ? 'Mentor' : 'Mentee'} />}
+          {inMentorsGroup && <Row label="Mentor" value={user.mentorName ?? '—'} />}
           {user.role === 'mentor' && <Row label="Group code" value={user.inviteCode ?? '—'} mono />}
         </dl>
         <p className={`${hintClass} mt-4`}>To change your name or email, contact your coordinator.</p>
@@ -49,7 +48,13 @@ export function ProfilePage() {
         <PushSettings />
       )}
 
-      {user.role === 'mentee' && !user.isDemo && <ChangeMentorSection user={user} />}
+      {inMentorsGroup && !user.isDemo && (
+        <section className={`p-5 sm:p-6 lg:col-span-2 ${panelClass}`}>
+          <h2 className="text-lg font-semibold">Switch to another mentor</h2>
+          <p className={`${hintClass} mt-1 mb-4`}>Only use this if you have agreed it with your coordinator.</p>
+          <JoinCodeForm label="New mentor's group code" />
+        </section>
+      )}
     </div>
   );
 }
@@ -75,51 +80,5 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
       <dt className="text-muted">{label}</dt>
       <dd className={`text-right break-all font-medium ${mono ? 'font-mono tracking-wide text-primary-ink' : ''}`}>{value}</dd>
     </div>
-  );
-}
-
-/** If a mentee wants to switch to another mentor: enters the new code and waits until the new mentor approves */
-function ChangeMentorSection({ user }: { user: User }) {
-  const { setUser } = useAuth();
-  const { error, confirm } = useFeedback();
-  const [code, setCode] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = await confirm({
-      title: 'Switch mentor?',
-      message: `You will immediately lose access to the tasks of your current mentor${user.mentorName ? ` (${user.mentorName})` : ''}. You will wait for approval until the new mentor accepts you.`,
-      confirmText: 'Yes, switch',
-      danger: true,
-    });
-    if (!ok) return;
-
-    setLoading(true);
-    try {
-      const { data } = await api.post<User>('/auth/join-mentor', { code });
-      setUser(data); // status becomes "pending"; the route guard redirects to the waiting page
-    } catch (err) {
-      error(getErrorMessage(err));
-      setLoading(false);
-    }
-  };
-
-  return (
-    <section className={`p-5 sm:p-6 lg:col-span-2 ${panelClass}`}>
-      <h2 className="text-lg font-semibold">Switch to another mentor</h2>
-      <p className={`${hintClass} mt-1 mb-4`}>Only use this if you have agreed it with your coordinator.</p>
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-56">
-          <label htmlFor="new-mentor-code" className={labelClass}>New mentor's group code</label>
-          <input id="new-mentor-code" type="text" required maxLength={40} autoComplete="off" spellCheck={false}
-            value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="GRP-7KQ2-X9PA"
-            autoCapitalize="characters" className={`${inputClass} font-mono tracking-wide`} />
-        </div>
-        <button type="submit" disabled={loading} className={`max-sm:w-full ${secondaryButtonClass}`}>
-          {loading ? 'Please wait...' : 'Send join request'}
-        </button>
-      </form>
-    </section>
   );
 }

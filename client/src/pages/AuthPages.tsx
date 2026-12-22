@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import api, { getErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { AuthCard } from '../components/AuthCard';
@@ -86,6 +86,8 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { options, failed } = useAuthOptions();
+  // The page to return to after signing in (e.g. an invite) is passed along to the pages linked here and back
+  const { state } = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,14 +128,14 @@ export function LoginPage() {
       {options?.demo && <DemoLogin onError={setError} />}
 
       <p className="mt-6 text-center text-sm text-muted">
-        Don't have an account? <Link to={PATHS.register} className={linkClass}>Register</Link>
+        Don't have an account? <Link to={PATHS.register} state={state} className={linkClass}>Register</Link>
       </p>
       <p className="mt-2 text-center text-sm text-muted">
-        <Link to={PATHS.resetPassword} className={linkClass}>Forgot your password?</Link>
+        <Link to={PATHS.resetPassword} state={state} className={linkClass}>Forgot your password?</Link>
         <span aria-hidden className="mx-2">·</span>
-        <Link to={PATHS.privacy} className={linkClass}>Privacy</Link>
+        <Link to={PATHS.privacy} state={state} className={linkClass}>Privacy</Link>
         <span aria-hidden className="mx-2">·</span>
-        <Link to={PATHS.guide} className={linkClass}>Guide</Link>
+        <Link to={PATHS.guide} state={state} className={linkClass}>Guide</Link>
       </p>
     </AuthCard>
   );
@@ -142,6 +144,7 @@ export function LoginPage() {
 /** Setting a new password with a one-time code from the mentor (no email is sent) */
 export function ResetPasswordPage() {
   const { signIn } = useAuth();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -193,7 +196,7 @@ export function ResetPasswordPage() {
         Are you a mentor? Contact your coordinator.
       </p>
       <p className="mt-2 text-center text-sm text-muted">
-        <Link to={PATHS.login} className={linkClass}>Back to sign in</Link>
+        <Link to={PATHS.login} state={state} className={linkClass}>Back to sign in</Link>
       </p>
     </AuthCard>
   );
@@ -206,6 +209,7 @@ const ROLES: { value: Role; label: string }[] = [
 
 export function RegisterPage() {
   const { signIn } = useAuth();
+  const { state } = useLocation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -283,7 +287,7 @@ export function RegisterPage() {
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">
-        Already have an account? <Link to={PATHS.login} className={linkClass}>Sign in</Link>
+        Already have an account? <Link to={PATHS.login} state={state} className={linkClass}>Sign in</Link>
       </p>
       <p className="mt-2 text-center text-sm text-muted">
         To see how your data is stored, read the <Link to={PATHS.privacy} className={linkClass}>privacy notice</Link>.

@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import api from '../../services/api';
+import { useCurrentUser } from '../../context/AuthContext';
 import { PATHS } from '../../routes/paths';
 import { formatRelative } from '../../utils/datetime';
 import { useNow } from '../tasks/useTaskData';
@@ -62,6 +63,7 @@ const targetOf = (n: AppNotification): string => {
 export function NotificationBell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { mentorLinkStatus } = useCurrentUser();
   const now = useNow();
   const [data, setData] = useState<NotificationList>({ unreadCount: 0, items: [] });
   const [open, setOpen] = useState(false);
@@ -76,10 +78,11 @@ export function NotificationBell() {
       });
   }, []);
 
-  // Refresh on page change, every minute and when returning to the window
+  // Refresh on page change, every minute and when returning to the window. Also when the mentor has approved, declined
+  // or removed the user: the notification says why the page has just changed
   useEffect(() => {
     load();
-  }, [load, pathname]);
+  }, [load, pathname, mentorLinkStatus]);
 
   useEffect(() => {
     const timer = setInterval(() => {

@@ -1,14 +1,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { getErrorMessage } from '../services/api';
+import { useCurrentUser } from '../context/AuthContext';
 import { useFeedback } from '../context/FeedbackContext';
 import { useLayoutContext } from '../layouts/AppLayout';
+import { MyMentorPanel } from '../features/group/MyMentorPanel';
+import { PendingNotice } from '../features/group/PendingNotice';
+import { SoloGroupPanel } from '../features/group/SoloGroupPanel';
 import { MentorPanel } from '../features/mentor/MentorPanel';
 import { MenteeRow } from '../features/mentor/MenteeRow';
 import { hintClass, panelClass } from '../components/ui';
 import type { MenteeProgress } from '../types';
 
-/** The mentor's "My group" page: group code, join requests, mentees' progress */
+/** "My group": what it shows depends on whether the user runs a group, is in one, has asked to join one or is on their own */
 export function GroupPage() {
+  const user = useCurrentUser();
+  return (
+    <>
+      <h1 className="sr-only">My group</h1>
+      {user.role === 'mentor' ? (
+        <MentorGroup />
+      ) : user.mentorLinkStatus === 'approved' ? (
+        <MyMentorPanel />
+      ) : user.mentorLinkStatus === 'pending' ? (
+        <PendingNotice />
+      ) : (
+        <SoloGroupPanel />
+      )}
+    </>
+  );
+}
+
+/** The mentor's view: group code, join requests, mentees' progress */
+function MentorGroup() {
+  const { inviteCode } = useCurrentUser();
   const { error } = useFeedback();
   const { refreshPendingCount } = useLayoutContext();
   const [progress, setProgress] = useState<MenteeProgress[]>([]);
@@ -35,7 +59,6 @@ export function GroupPage() {
 
   return (
     <>
-      <h1 className="sr-only">My group</h1>
       <MentorPanel onMembersChanged={onMembersChanged} />
 
       {/* On phones the mentee cards sit directly on the page: a card inside a card made the spacing double */}
@@ -52,7 +75,7 @@ export function GroupPage() {
             {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-lg bg-surface-2 animate-pulse" />)}
           </div>
         ) : sorted.length === 0 ? (
-          <p className="text-sm text-muted">You have no approved mentees yet. Share the group code above with your mentees.</p>
+          <p className="text-sm text-muted">You have no approved mentees yet.{inviteCode && ' Share the group code above with your mentees.'}</p>
         ) : (
           <ul className="space-y-2">
             {sorted.map((m) => (

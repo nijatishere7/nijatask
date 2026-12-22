@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
-import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { useCallback, useEffect, useRef } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import type { Role, User } from '../types';
-import { PATHS } from './paths';
+import { PATHS, returnPath } from './paths';
 import { primaryButtonClass } from '../components/ui';
 
 const FullScreenLoader = () => (
@@ -33,26 +32,58 @@ function OfflineScreen() {
   );
 }
 
-const needsMentorApproval = (u: User) => u.role === 'mentee' && u.mentorLinkStatus !== 'approved';
+const REFRESH_MS = 60_000;
+const PENDING_REFRESH_MS = 30_000;
 
-/** The main part of the app: a signed-in user with a valid password who (for a mentee) has been approved */
+/**
+ * A mentor approves, removes a mentee or closes the group while the mentee has the app open. The user is loaded again
+ * on page change, on a timer (if the tab is visible) and when returning to the app; more often while a request is pending.
+ */
+function useUserRefresh() {
+  const { user, refresh } = useAuth();
+  const { pathname } = useLocation();
+  const signedIn = !!user;
+  const interval = user?.mentorLinkStatus === 'pending' ? PENDING_REFRESH_MS : REFRESH_MS;
+  const last = useRef(0);
+
+  const tick = useCallback(() => {
+    // focus and visibilitychange arrive together: no second request within a short interval
+    if (document.visibilityState !== 'visible' || Date.now() - last.current < 5000) return;
+    last.current = Date.now();
+    refresh().catch(() => {
+      /* the next attempt will check again */
+    });
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    last.current = Date.now(); // the user has just been loaded
+    const timer = setInterval(tick, interval);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [signedIn, interval, tick]);
+
+  useEffect(() => {
+    if (signedIn) tick();
+  }, [signedIn, pathname, tick]);
+}
+
+/** The main part of the app: any signed-in user with a valid password */
 export function RequireAuth() {
   const { user, loading, offline } = useAuth();
   const location = useLocation();
+  useUserRefresh();
 
   if (loading) return <FullScreenLoader />;
   if (!user && offline) return <OfflineScreen />;
   if (!user) return <Navigate to={PATHS.login} replace state={{ from: location.pathname + location.search }} />;
   if (user.mustChangePassword) return <Navigate to={PATHS.forcePassword} replace />;
-  if (needsMentorApproval(user)) return <Navigate to={PATHS.waiting} replace />;
   return <Outlet />;
-}
-
-export function RequireRole({ role }: { role: Role }) {
-  const { user } = useAuth();
-  // Pass the layout's Outlet context (e.g. refreshPendingCount) down to inner pages
-  const parentContext = useOutletContext();
-  return user?.role === role ? <Outlet context={parentContext} /> : <Navigate to={PATHS.home} replace />;
 }
 
 /** Login/register pages: if already signed in, send the user back to where they came from */
@@ -62,7 +93,7 @@ export function GuestOnly() {
   if (loading) return <FullScreenLoader />;
   if (user) {
     const from = (location.state as { from?: string } | null)?.from;
-    return <Navigate to={from && from !== PATHS.login ? from : PATHS.home} replace />;
+    return <Navigate to={returnPath(from)} replace />;
   }
   return <Outlet />;
 }
@@ -73,15 +104,5 @@ export function RequirePasswordChange() {
   if (loading) return <FullScreenLoader />;
   if (!user) return <Navigate to={PATHS.login} replace />;
   if (!user.mustChangePassword) return <Navigate to={PATHS.home} replace />;
-  return <Outlet />;
-}
-
-/** For a mentee waiting for mentor approval (or without a mentor) */
-export function RequirePendingMentee() {
-  const { user, loading } = useAuth();
-  if (loading) return <FullScreenLoader />;
-  if (!user) return <Navigate to={PATHS.login} replace />;
-  if (user.mustChangePassword) return <Navigate to={PATHS.forcePassword} replace />;
-  if (!needsMentorApproval(user)) return <Navigate to={PATHS.home} replace />;
   return <Outlet />;
 }

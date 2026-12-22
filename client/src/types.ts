@@ -27,6 +27,13 @@ export interface AuthOptions {
   signupOpen: boolean;
 }
 
+/** What an invite link shows (GET /group/invite/:code) */
+export interface GroupInvite {
+  mentorName: string;
+  /** The user is already an approved mentee of this group */
+  joined: boolean;
+}
+
 export interface AuthResponse {
   token: string;
   user: User;

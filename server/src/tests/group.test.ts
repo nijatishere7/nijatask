@@ -348,12 +348,20 @@ describe('requests that race with closing', () => {
 });
 
 describe('invite preview', () => {
-  test('shows only the mentor name', async () => {
+  test('shows only the mentor name and whether the viewer is already in the group', async () => {
     const mentor = await newGroup('Nina Novak');
+    const other = await newGroup('Nina Novak');
     const viewer = await person('Viewer');
-    const r = await api('GET', `/group/invite/${mentor.code.toLowerCase()}`, undefined, viewer.token);
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { mentorName: 'Nina Novak' });
+    const preview = async () => {
+      const r = await api('GET', `/group/invite/${mentor.code.toLowerCase()}`, undefined, viewer.token);
+      assert.equal(r.status, 200);
+      return r.body;
+    };
+    assert.deepEqual(await preview(), { mentorName: 'Nina Novak', joined: false });
+    await User.updateOne({ _id: viewer.id }, { mentorId: other.id, mentorLinkStatus: 'approved' });
+    assert.deepEqual(await preview(), { mentorName: 'Nina Novak', joined: false });
+    await User.updateOne({ _id: viewer.id }, { mentorId: mentor.id });
+    assert.deepEqual(await preview(), { mentorName: 'Nina Novak', joined: true });
   });
 
   test('needs a sign-in, and refuses unknown and demo codes', async () => {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import api, { DRAFT_PREFIX, TOKEN_KEY, UNAUTHORIZED_EVENT } from '../services/api';
 import { dropPushOnSignOut } from '../services/push';
 import type { User } from '../types';
@@ -24,6 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(() => !!localStorage.getItem(TOKEN_KEY));
   const [sessionExpired, setSessionExpired] = useState(false);
   const [offline, setOffline] = useState(false);
+  // Counts sign-ins, sign-outs and changes by the user: a refresh() asked for before one of them brings outdated data
+  const changes = useRef(0);
 
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return;
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // When the token expires or becomes invalid (announced by the api.ts interceptor)
   useEffect(() => {
     const onUnauthorized = () => {
+      changes.current++;
       setUserState((prev) => {
         if (prev) setSessionExpired(true);
         return null;
@@ -50,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback((token: string, u: User) => {
     localStorage.setItem(TOKEN_KEY, token);
     setSessionExpired(false);
+    changes.current++;
     setUserState(u);
   }, []);
 
@@ -59,17 +63,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // So the next user on a shared device does not see drafts
     Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX)).forEach((k) => localStorage.removeItem(k));
     setSessionExpired(false);
+    changes.current++;
     setUserState(null);
   }, []);
 
+  const setUser = useCallback((u: User) => {
+    changes.current++;
+    setUserState(u);
+  }, []);
+
   const refresh = useCallback(async () => {
+    const before = changes.current;
     const { data } = await api.get<User>('/auth/me');
-    setUserState(data);
+    if (changes.current === before) setUserState(data);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, sessionExpired, offline, signIn, signOut, setUser: setUserState, refresh }),
-    [user, loading, sessionExpired, offline, signIn, signOut, refresh]
+    () => ({ user, loading, sessionExpired, offline, signIn, signOut, setUser, refresh }),
+    [user, loading, sessionExpired, offline, signIn, signOut, setUser, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

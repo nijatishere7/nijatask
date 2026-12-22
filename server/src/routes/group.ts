@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { protect, requirePasswordChanged, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
 import { forbidDemo } from '../middleware/demo';
+import { approvedMentorId } from '../models/User';
 import { closeGroup, createGroup, findMentorByCode, leaveGroup } from '../services/groups';
 import { normalizeCode } from '../utils/codes';
 import { publicUser } from '../utils/serializers';
@@ -25,9 +26,9 @@ router.post('/leave', forbidDemo, async (req: AuthRequest, res) => {
 });
 
 // What an invite link shows before the user decides to join (joining is POST /api/auth/join-mentor)
-router.get('/invite/:code', async (req, res) => {
+router.get('/invite/:code', async (req: AuthRequest, res) => {
   const mentor = await findMentorByCode(normalizeCode(String(req.params.code)));
-  res.json({ mentorName: mentor.fullName });
+  res.json({ mentorName: mentor.fullName, joined: approvedMentorId(currentUser(req)) === String(mentor._id) });
 });
 
 export default router;
