@@ -68,7 +68,7 @@ const upload = async (who: Person, size: number, { name = 'a.pdf', real = size, 
 };
 /** Space taken up without a request each (a signature counts towards the hourly limit) */
 const fill = (who: Person, bytes: number) =>
-  Upload.create({ publicId: `nijatask/${who.id}/fill-${++count}.pdf`, userId: who.user._id, kind: 'raw', bytes });
+  Upload.create({ publicId: `nijatask/${who.id}/fill-${++count}.pdf`, userId: who.user._id, kind: 'raw', bytes, declared: bytes });
 const used = async (who: Person) => (await Upload.find({ userId: who.user._id })).reduce((sum, u) => sum + u.bytes, 0);
 const rowOf = (publicId: string) => Upload.findOne({ publicId });
 const createTask = (who: Person, attachments: unknown[], extra: Record<string, unknown> = {}) =>
@@ -295,7 +295,7 @@ describe('the upload notification', () => {
     const ref = await upload(who, 1000, { real: 30 * MB });
     const strangers = [`nijatask/${who.id}/unknown.pdf`, 'elsewhere/file.pdf'];
     for (const publicId of strangers) files.set(`raw:${publicId}`, { bytes: 30 * MB, format: 'pdf', createdAt: new Date() });
-    await Upload.create({ publicId: 'elsewhere/file.pdf', userId: who.user._id, kind: 'raw', bytes: 1 });
+    await Upload.create({ publicId: 'elsewhere/file.pdf', userId: who.user._id, kind: 'raw', bytes: 1, declared: 1 });
 
     for (const publicId of strangers) assert.equal((await report({ publicId, kind: 'raw' }, 30 * MB)).status, 200);
     assert.equal((await report(ref, 30 * MB, { notification_type: 'delete' })).status, 200);
@@ -393,6 +393,135 @@ describe('attaching a file', () => {
     const [shown] = (await api('GET', '/tasks', undefined, who.token)).body[0].attachments;
     assert.equal(shown.name, 'old.zip');
     assert.match(shown.downloadUrl, /old\.zip/);
+  });
+});
+
+describe('a file declared smaller than it is, with requests that overlap', () => {
+  const REAL = 10 * MB;
+  /** 45 MB used and a 10 MB file that was declared as 1000 bytes */
+  const cheat = async () => {
+    const who = await person();
+    const filler = await fill(who, 45 * MB);
+    return { who, filler, ref: await upload(who, 1000, { real: REAL }) };
+  };
+  const refusedAll = async (who: Person, ref: { publicId: string }, results: { status: number; body: { message: string } }[]) => {
+    for (const r of results) assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(await Task.countDocuments({ creatorId: who.user._id }), 0);
+    assert.equal(has(ref.publicId), false);
+    assert.equal(await used(who), 45 * MB);
+  };
+  /** The next destroy waits until it is let go */
+  const holdDestroy = () => {
+    const { destroy } = storage;
+    let started = () => {};
+    let release = () => {};
+    const isStarted = new Promise<void>((resolve) => (started = resolve));
+    const isReleased = new Promise<void>((resolve) => (release = resolve));
+    storage.destroy = async (publicId, kind) => {
+      started();
+      await isReleased;
+      await destroy(publicId, kind);
+    };
+    return { isStarted, release: () => release() };
+  };
+
+  test('attached several times at once', async () => {
+    const { inspect } = storage;
+    storage.inspect = async (publicId, kind) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return inspect(publicId, kind);
+    };
+    for (let run = 0; run < 10; run++) {
+      const { who, ref } = await cheat();
+      await refusedAll(who, ref, await Promise.all([1, 2, 3].map(() => createTask(who, [ref]))));
+    }
+  });
+
+  test('attached after the notification stored the size', async () => {
+    mock.method(console, 'error', () => {});
+    const { who, ref } = await cheat();
+    const { destroy } = storage;
+    storage.destroy = async () => Promise.reject(new Error('storage down'));
+    assert.equal((await report(ref, REAL)).status, 500);
+    assert.equal((await createTask(who, [ref])).body.message, FULL);
+    assert.ok(has(ref.publicId));
+    // Cloudinary tries again
+    storage.destroy = destroy;
+    assert.equal((await report(ref, REAL)).status, 200);
+    await refusedAll(who, ref, []);
+  });
+
+  test('attached while the notification is destroying it, also if space is freed meanwhile', async () => {
+    const { who, filler, ref } = await cheat();
+    const hold = holdDestroy();
+    const reported = report(ref, REAL);
+    await hold.isStarted;
+    await Upload.deleteOne({ _id: filler._id });
+    const attaching = createTask(who, [ref]);
+    // Time for the attach to reach its decision while the file still exists
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    hold.release();
+    assert.equal((await reported).status, 200);
+    assert.equal((await attaching).status, 400);
+    assert.equal(await Task.countDocuments({ creatorId: who.user._id }), 0);
+    assert.deepEqual([has(ref.publicId), await used(who)], [false, 0]);
+  });
+
+  test('attached after it was looked up but before it was destroyed', async () => {
+    const { who, filler, ref } = await cheat();
+    const { inspect } = storage;
+    storage.inspect = async (publicId, kind) => {
+      const info = await inspect(publicId, kind);
+      assert.equal((await report(ref, REAL)).status, 200);
+      await Upload.deleteOne({ _id: filler._id });
+      return info;
+    };
+    assert.equal((await createTask(who, [ref])).status, 400);
+    assert.equal(await Task.countDocuments({ creatorId: who.user._id }), 0);
+    assert.deepEqual([has(ref.publicId), await used(who)], [false, 0]);
+  });
+
+  test('attached after the daily cleanup corrected the size', async () => {
+    const { who, ref } = await cheat();
+    await cleanup();
+    assert.equal((await rowOf(ref.publicId))!.bytes, REAL);
+    const r = await createTask(who, [ref]);
+    assert.equal(r.body.message, FULL);
+    await refusedAll(who, ref, [r]);
+  });
+
+  test('once it was let in, a notification does not destroy it before the task is saved', async () => {
+    const who = await person();
+    const ref = await upload(who, 1000, { real: REAL });
+    const create = Task.create.bind(Task) as (doc: unknown) => Promise<unknown>;
+    mock.method(Task, 'create', (async (doc: unknown) => {
+      await fill(who, 49 * MB);
+      assert.equal((await report(ref, REAL)).status, 200);
+      return create(doc);
+    }) as never);
+    assert.equal((await createTask(who, [ref])).status, 201);
+    assert.ok(has(ref.publicId));
+  });
+
+  test('without a row, attaches at once get no database error and count the file once', async () => {
+    for (let run = 0; run < 20; run++) {
+      const who = await person();
+      const ref = await upload(who, 1000);
+      await Upload.deleteOne({ publicId: ref.publicId });
+      const results = await Promise.all([1, 2, 3, 4].map(() => createTask(who, [ref])));
+      for (const r of results) assert.equal(r.status, 201, JSON.stringify(r.body));
+      assert.equal(await used(who), 1000);
+    }
+    const { who, ref } = await cheat();
+    await Upload.deleteOne({ publicId: ref.publicId });
+    await refusedAll(who, ref, await Promise.all([1, 2, 3].map(() => createTask(who, [ref]))));
+  });
+
+  test('a file that was never uploaded leaves no row', async () => {
+    const who = await person();
+    const ref = { publicId: `nijatask/${who.id}/invented.pdf`, kind: 'raw', name: 'a.pdf' };
+    assert.equal((await createTask(who, [ref])).status, 400);
+    assert.equal(await rowOf(ref.publicId), null);
   });
 });
 
@@ -534,7 +663,9 @@ describe('what a deleted account left behind', () => {
     });
     await assert.rejects(removeLeftovers(), /connection lost/);
     const log = mock.method(console, 'error', () => {});
-    await cleanup();
+    assert.equal((await cleanup()).failed, 1);
+    storage.enabled = false;
+    assert.equal((await cleanup()).failed, 1);
     assert.ok(log.mock.callCount() >= 1);
     find.mock.restore();
     assert.equal(await traces(gone), 4);

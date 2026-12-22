@@ -21,26 +21,29 @@ const fitsQuota = async (userId: Types.ObjectId): Promise<boolean> => {
  * The row is written before the sum is read: requests made at once see each other, so they cannot pass together.
  */
 export const reserveSpace = async (file: FileSize): Promise<void> => {
-  await Upload.create(file);
+  await Upload.create({ ...file, declared: file.bytes });
   if (await fitsQuota(file.userId)) return;
   await Upload.deleteOne({ publicId: file.publicId });
   throw quotaFull();
 };
 
 /**
- * Stores the real size of a file and says whether it may stay. Only a file larger than declared can break the quota:
- * one sent as declared was let in when it was signed, whatever another request has reserved for a moment since.
+ * The row of a file that is being attached. Without one the file was destroyed (and maybe sent again with the old signature):
+ * it gets a row that lets nothing in. Attaches made at once share it, MongoDB repeats an upsert that collides on publicId.
  */
-export const storeRealSize = async ({ publicId, userId, bytes }: Omit<FileSize, 'kind'>): Promise<boolean> => {
-  const before = await Upload.findOneAndUpdate({ publicId }, { $set: { bytes } }, { returnDocument: 'before' });
-  return !before || bytes <= before.bytes || fitsQuota(userId);
-};
+export const rowForAttaching = ({ publicId, userId, kind }: Omit<FileSize, 'bytes'>) =>
+  Upload.findOneAndUpdate({ publicId }, { $setOnInsert: { userId, kind, bytes: 0, declared: 0 } }, { upsert: true, returnDocument: 'after' });
 
-/** The same for a file that is being attached. Without a row it was destroyed and sent again with the old signature: it counts again. */
-export const claimSpace = async (file: FileSize): Promise<boolean> => {
-  if (await Upload.exists({ publicId: file.publicId })) return storeRealSize(file);
-  await Upload.create(file);
-  return fitsQuota(file.userId);
+/**
+ * Stores the real size and decides whether the file may stay: it is no larger than declared, or it fits the quota.
+ * The first decision is final. Requests that overlap (an attach and a notification) all get the same answer, so a file
+ * one of them attaches is never destroyed by another. A row that is gone means the file is being or was destroyed.
+ */
+export const mayStay = async ({ _id, userId, declared }: Pick<IUpload, 'userId' | 'declared'> & { _id: Types.ObjectId }, bytes: number): Promise<boolean> => {
+  await Upload.updateOne({ _id }, { $set: { bytes } });
+  const verdict = bytes <= declared || (await fitsQuota(userId)) ? 'kept' : 'refused';
+  await Upload.updateOne({ _id, verdict: null }, { $set: { verdict } });
+  return (await Upload.findById(_id))?.verdict === 'kept';
 };
 
 /**

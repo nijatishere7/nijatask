@@ -36,12 +36,13 @@ router.post('/reminders', async (req, res) => {
 router.post('/cleanup-files', async (req, res) => {
   if (!authorized(req.get('authorization'))) throw new HttpError(404, 'Not found');
   // Before the files, so that the ones attached to a leftover task go too. An error here must not stop the file cleanup.
-  await removeLeftovers().catch((err) => console.error('[cleanup] could not remove what deleted accounts left behind:', err));
-  if (!storage.enabled) {
-    res.json({ ok: true, deleted: 0, failed: 0 });
-    return;
-  }
-  res.json({ ok: true, ...(await fixFileProblems(await findFileProblems())) });
+  let leftoversFailed = 0;
+  await removeLeftovers().catch((err) => {
+    leftoversFailed = 1;
+    console.error('[cleanup] could not remove what deleted accounts left behind:', err);
+  });
+  const { deleted, failed } = storage.enabled ? await fixFileProblems(await findFileProblems()) : { deleted: 0, failed: 0 };
+  res.json({ ok: true, deleted, failed: failed + leftoversFailed });
 });
 
 const uploadNoticeSchema = z.object({

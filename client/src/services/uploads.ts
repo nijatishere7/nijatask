@@ -1,5 +1,6 @@
 import api, { getErrorMessage } from './api';
 import type { AttachmentRef, FileKind, UploadConfig } from '../types';
+import { PermissionRefused, isPermissionRefused, withPermission, type Permission } from './uploadPermission';
 
 let configPromise: Promise<UploadConfig> | null = null;
 
@@ -33,12 +34,15 @@ export const checkFile = (file: File, config: UploadConfig): string | null => {
   return null;
 };
 
-interface SignResponse {
+interface SignResponse extends Permission {
   publicId: string;
   kind: FileKind;
   uploadUrl: string;
   fields: Record<string, string>;
 }
+
+/** By chosen file, so that a retry of the same one does not take up space again */
+const permissions = new WeakMap<File, SignResponse>();
 
 /** If no bytes move for this long, the upload is aborted (so a weak network does not wait forever) */
 const STALL_MS = 60_000;
@@ -48,13 +52,21 @@ const STALL_MS = 60_000;
  * onProgress reports a 0-100 percentage; the user can cancel the upload with signal.
  */
 export const uploadFile = async (file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<AttachmentRef> => {
-  let sign: SignResponse;
-  try {
-    sign = (await api.post<SignResponse>('/uploads/sign', { name: file.name, size: file.size, mime: file.type })).data;
-  } catch (err) {
-    throw new Error(getErrorMessage(err, `Could not upload "${file.name}"`), { cause: err });
-  }
+  const ask = async (): Promise<SignResponse> => {
+    // Before the request: the hour of the signature starts a little later
+    const askedAt = Date.now();
+    try {
+      const { data } = await api.post<Omit<SignResponse, 'askedAt'>>('/uploads/sign', { name: file.name, size: file.size, mime: file.type });
+      return { ...data, askedAt };
+    } catch (err) {
+      throw new Error(getErrorMessage(err, `Could not upload "${file.name}"`), { cause: err });
+    }
+  };
+  const { publicId, kind } = await withPermission(permissions, file, ask, (sign) => sendFile(file, sign, onProgress, signal));
+  return { publicId, kind, name: file.name };
+};
 
+const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<void> => {
   const form = new FormData();
   Object.entries(sign.fields).forEach(([k, v]) => form.append(k, v));
   form.append('file', file);
@@ -82,7 +94,8 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
     xhr.onload = () => {
       done();
       if (xhr.status >= 200 && xhr.status < 300) return resolve();
-      reject(new Error(`Could not upload "${file.name}" (the file service rejected it)`));
+      const message = `Could not upload "${file.name}" (the file service rejected it)`;
+      reject(isPermissionRefused(xhr.status, xhr.responseText) ? new PermissionRefused(message) : new Error(message));
     };
     xhr.onerror = () => {
       done();
@@ -96,6 +109,4 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
     signal?.addEventListener('abort', onCancel);
     xhr.send(form);
   });
-
-  return { publicId: sign.publicId, kind: sign.kind, name: file.name };
 };

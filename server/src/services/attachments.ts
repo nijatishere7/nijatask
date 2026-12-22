@@ -9,7 +9,7 @@ import { LIMITS } from '../config/limits';
 import { HttpError } from '../utils/http';
 import { demoReadOnly } from '../middleware/demo';
 import { storage, type FileKind } from './storage';
-import { claimSpace, destroyFile, quotaFull, storeRealSize } from './uploadQuota';
+import { destroyFile, mayStay, quotaFull, rowForAttaching } from './uploadQuota';
 
 /**
  * Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html, zip...) is rejected.
@@ -120,19 +120,22 @@ export const resolveAttachments = async (
     if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
       throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     }
+    // Before the file is looked up: if it is destroyed from here on, this row is gone and mayStay says no
+    const row = await rowForAttaching({ publicId: ref.publicId, userId: user._id, kind });
     // Signed for another kind: such a file has other limits than the ones it was let in with
-    if (await Upload.exists({ publicId: ref.publicId, kind: { $ne: kind } })) {
-      throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
-    }
+    if (row.kind !== kind) throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     const info = await storage.inspect(ref.publicId, kind);
-    if (!info) throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
+    if (!info) {
+      await Upload.deleteOne({ _id: row._id, declared: 0 });
+      throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
+    }
     if (info.bytes > SIZE_LIMITS[kind] || (kind !== 'raw' && !FORMATS[kind].includes(info.format))) {
       await releaseFiles([{ publicId: ref.publicId, kind }]);
       checkSize(ref.name, kind, info.bytes);
       throw new HttpError(400, `The format of "${ref.name}" is not accepted`);
     }
     // The notification with the real size may come later, or never
-    if (!(await claimSpace({ publicId: ref.publicId, userId: user._id, kind, bytes: info.bytes }))) {
+    if (!(await mayStay(row, info.bytes))) {
       await releaseFiles([{ publicId: ref.publicId, kind }]);
       throw quotaFull();
     }
@@ -194,7 +197,7 @@ export const confirmUpload = async (file: { publicId: string; kind: FileKind; by
   // Sent as another kind than signed for: it can never be attached
   if (kind !== row.kind) return destroyFile(publicId, kind);
 
-  const fits = await storeRealSize({ publicId, userId: row.userId, bytes });
-  if ((fits && bytes <= SIZE_LIMITS[kind]) || (await isFileUsed(publicId))) return;
+  const stays = await mayStay(row, bytes);
+  if ((stays && bytes <= SIZE_LIMITS[kind]) || (await isFileUsed(publicId))) return;
   await destroyFile(publicId, kind);
 };
