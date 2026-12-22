@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCurrentUser } from '../../context/AuthContext';
 import { checkFile, extOf, getUploadConfig, uploadFile } from '../../services/uploads';
 import type { Attachment, AttachmentRef, FileKind, UploadConfig } from '../../types';
 
@@ -27,6 +28,7 @@ const revoke = (items: DraftItem[]) => items.forEach((i) => i.source === 'new' &
  * Files are uploaded when the form is submitted (uploadAll), so the user can review and change the selection first.
  */
 export function useAttachmentDraft(initial: Attachment[] = []) {
+  const { isDemo } = useCurrentUser();
   const [config, setConfig] = useState<UploadConfig | null>(null);
   const [items, setItems] = useState<DraftItem[]>(() => fromExisting(initial));
   const [errors, setErrors] = useState<string[]>([]);
@@ -130,7 +132,8 @@ export function useAttachmentDraft(initial: Attachment[] = []) {
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
 
-  const enabled = !!config?.enabled;
+  // Demo accounts cannot upload: the file picker is hidden, files already attached stay listed
+  const enabled = !!config?.enabled && !isDemo;
   return {
     config,
     enabled,

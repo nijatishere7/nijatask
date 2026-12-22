@@ -45,7 +45,7 @@ All scripts connect to the database in `.env`.
 | `npm run cleanup-files [-- --yes]` | Deletes old Cloudinary files not linked to anything |
 | `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/NijaTask-backups/nijatask-backup-*.json.gz` (outside the project) |
 | `npm run restore -- --file <path> [--yes]` | Restores a backup; without `--yes` it only previews |
-| `npm run seed-demo [-- --confirm <db-name>]` | **Wipes** the database and fills it with demo data (see Demo mode) |
+| `npm run seed-demo [-- --confirm <db-name>]` | Replaces the demo accounts and their data with a fresh seed; real accounts are not touched (see Demo mode) |
 | `npm run reset-all [-- --confirm <db-name>]` | **Deletes everything** (see note) |
 
 > **`reset-all`:** wipes all collections and the Cloudinary `nijatask/` folder.
@@ -111,13 +111,14 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 > - Free Render sleeps when idle, and the built-in timer stops with it.
 > - The Cloudinary Admin API has an hourly limit, so don't call cleanup more often.
 
-### Demo mode (public demo only)
+### Demo mode
 
-- Set `DEMO_MODE=1` on the server. Leave it empty on a real deployment.
+- Set `DEMO_MODE=1` on the server. Leave it empty to turn the demo off.
 - The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/demo` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, both endpoints and `reset-demo` return 404 like an unknown route.
-- Demo accounts are read-only for password, push subscription, group code and membership changes (403 `DEMO_READ_ONLY`). Logging in with a demo email and a typed password always fails.
-- Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) wipes the database and Cloudinary `nijatask/` folder and seeds the demo data again. The reset still works when Cloudinary is not configured.
-- Because the reset wipes everything, never point a demo deployment at a database with real data. As a safeguard, `reset-demo` refuses (409) unless the database name starts with `nijatask`.
+- Demo accounts are read-only for password, push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`). Logging in with a demo email and a typed password always fails.
+- Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) does the same. The reset still works when Cloudinary is not configured.
+- Demo mode can share a database with real accounts. The reset deletes only the demo accounts, the tasks they own, the related progress, notifications and push subscriptions, and files no longer used by anything else. A real account linked to the demo mentor is kept and unlinked.
+- With file upload on, keep the daily `cleanup-files` job (step 3 above): it removes any file a reset could not delete.
 
 ### Monitoring
 

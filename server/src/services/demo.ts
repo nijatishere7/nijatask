@@ -5,10 +5,11 @@ import User, { type Role } from '../models/User';
 import Task, { type ITask } from '../models/Task';
 import TaskProgress, { type IHistoryEntry } from '../models/TaskProgress';
 import Notification, { type NotificationType } from '../models/Notification';
+import PushSubscription from '../models/PushSubscription';
 import { generateUniqueInviteCode } from '../utils/codes';
 import { ensureProgressRows } from './progress';
 import { quote } from './notifications';
-import { listResetTargets, wipeAll } from './reset';
+import { releaseFiles } from './attachments';
 
 /** The shared demo accounts a visitor can enter with one click */
 export const DEMO_EMAILS = {
@@ -23,13 +24,10 @@ const WEEK = 7 * DAY;
 type Id = mongoose.Types.ObjectId;
 
 /**
- * Fills an empty database with demo data: one mentor, three approved mentees and one pending request,
+ * Adds the demo data (no demo accounts may exist yet): one mentor, three approved mentees and one pending request,
  * with tasks in every state. Dates are relative to now, so the data always looks current.
  * Every document is shaped exactly like the ones the app itself creates.
  */
-/** The demo reset wipes the whole database, so it only runs on a database named like this */
-export const isDemoDatabaseName = (name: string | undefined): boolean => !!name && name.startsWith('nijatask');
-
 export const seedDemo = async (): Promise<void> => {
   const now = Date.now();
   const ago = (ms: number) => new Date(now - ms);
@@ -200,8 +198,38 @@ export const seedDemo = async (): Promise<void> => {
   ]);
 };
 
-/** Wipes everything (visitor data included) and seeds the demo again */
-export const resetDemo = async (): Promise<void> => {
-  await wipeAll(await listResetTargets());
-  await seedDemo();
+/**
+ * Deletes the demo accounts and what they own (visitor changes included). The database is shared with real
+ * accounts, so nothing else is touched: a task is picked by its owner only, never by who it is assigned to.
+ * The demo users go last: after an interruption the next run still finds everything that belongs to them.
+ */
+const removeDemoData = async (): Promise<void> => {
+  const userIds = await User.find({ isDemo: true }).distinct('_id');
+  const tasks = await Task.find({ $or: [{ creatorId: { $in: userIds } }, { mentorId: { $in: userIds } }] }).select('attachments');
+  const taskIds = tasks.map((t) => t._id);
+  const progressFilter = { $or: [{ taskId: { $in: taskIds } }, { menteeId: { $in: userIds } }] };
+  const rows = await TaskProgress.find(progressFilter).select('attachments');
+  const files = [...tasks.flatMap((t) => t.attachments), ...rows.flatMap((r) => r.attachments)];
+
+  await TaskProgress.deleteMany(progressFilter);
+  await Notification.deleteMany({ $or: [{ userId: { $in: userIds } }, { taskId: { $in: taskIds } }] });
+  await PushSubscription.deleteMany({ userId: { $in: userIds } });
+  await Task.deleteMany({ _id: { $in: taskIds } });
+  // A real account linked to the demo mentor stays and becomes solo
+  await User.updateMany({ mentorId: { $in: userIds }, isDemo: { $ne: true } }, { $set: { mentorId: null, mentorLinkStatus: 'none' } });
+  await User.deleteMany({ _id: { $in: userIds } });
+  // After the database: a storage error must not stop the reset
+  await releaseFiles(files);
+};
+
+let running: Promise<void> | null = null;
+
+/** Replaces the demo data with a fresh seed. Calls made while a reset is running share it. */
+export const resetDemo = (): Promise<void> => {
+  running ??= removeDemoData()
+    .then(seedDemo)
+    .finally(() => {
+      running = null;
+    });
+  return running;
 };

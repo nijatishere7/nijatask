@@ -4,6 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { approvedMentorId } from '../models/User';
 import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, parse } from '../utils/http';
+import { forbidDemo } from '../middleware/demo';
 import { storage } from '../services/storage';
 import { checkSize, formatsFor, newPublicId, ruleFor, uploadConfig } from '../services/attachments';
 
@@ -35,7 +36,7 @@ const signLimiter = rateLimit({
 
 // A signed upload permission for one file: the browser sends the file directly to Cloudinary.
 // The real size and format are checked again from Cloudinary when it is attached to a task/submission.
-router.post('/sign', signLimiter, (req: AuthRequest, res) => {
+router.post('/sign', forbidDemo, signLimiter, (req: AuthRequest, res) => {
   const user = currentUser(req);
   // Only a mentor or an approved mentee can attach files: a pending account must not burn the upload limit
   if (user.role === 'mentee' && !approvedMentorId(user)) {

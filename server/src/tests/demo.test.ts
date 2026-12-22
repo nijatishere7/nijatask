@@ -8,15 +8,17 @@ import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
 import { connectDB, disconnectDB } from '../config/db';
 import { createApp } from '../app';
 import { storage } from '../services/storage';
-import { resetDemo, isDemoDatabaseName, DEMO_EMAILS } from '../services/demo';
+import { resetDemo, DEMO_EMAILS } from '../services/demo';
 import User from '../models/User';
 import { signToken } from '../middleware/auth';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import Notification from '../models/Notification';
+import PushSubscription from '../models/PushSubscription';
 
 let mongo: MongoMemoryServer;
 let server: Server;
@@ -208,14 +210,6 @@ describe('demo mode', () => {
     assert.equal(shared.body[0].author.fullName, 'Priya Shah');
   });
 
-  test('reset-demo only runs on a database whose name starts with "nijatask"', () => {
-    assert.equal(isDemoDatabaseName('nijatask_demo_test'), true);
-    assert.equal(isDemoDatabaseName('nijatask'), true);
-    assert.equal(isDemoDatabaseName('production'), false);
-    assert.equal(isDemoDatabaseName(''), false);
-    assert.equal(isDemoDatabaseName(undefined), false);
-  });
-
   test('mentor can still create tasks and approve the pending mentee', async () => {
     const m = await demoLogin('mentor');
     const t = await api('POST', '/tasks', { title: 'Visitor task', type: 'group', deadline: inHours(48) }, m.token);
@@ -240,5 +234,177 @@ describe('demo mode', () => {
     // Maria is pending again
     const m = await demoLogin('mentor');
     assert.equal((await api('GET', '/mentor/mentees', undefined, m.token)).body.pending.length, 1);
+  });
+});
+
+describe('demo reset scope', () => {
+  const demoUserIds = () => User.find({ isDemo: true }).distinct('_id');
+
+  const assertFreshSeed = async () => {
+    const ids = await demoUserIds();
+    assert.equal(ids.length, 5);
+    assert.equal(await Task.countDocuments({ creatorId: { $in: ids } }), SEEDED_TASKS);
+    assert.equal(await TaskProgress.countDocuments({ menteeId: { $in: ids } }), 17);
+    assert.equal(await Notification.countDocuments({ userId: { $in: ids } }), 5);
+  };
+
+  const realUser = (email: string, role: 'mentor' | 'mentee', extra: Record<string, unknown> = {}) =>
+    User.create({ fullName: 'Real Person', email, passwordHash: 'unused', role, ...extra });
+
+  const attachment = (publicId: string, uploadedBy: unknown) => ({
+    publicId,
+    kind: 'image' as const,
+    name: 'photo.png',
+    size: 10,
+    format: 'png',
+    uploadedBy: uploadedBy as mongoose.Types.ObjectId,
+    at: new Date(),
+  });
+
+  const clearRealData = async () => {
+    const ids = await demoUserIds();
+    await Task.deleteMany({ creatorId: { $nin: ids } });
+    await TaskProgress.deleteMany({ menteeId: { $nin: ids } });
+    await Notification.deleteMany({ userId: { $nin: ids } });
+    await PushSubscription.deleteMany({});
+    await User.deleteMany({ isDemo: { $ne: true } });
+  };
+
+  const snapshot = async () => {
+    const ids = await demoUserIds();
+    const real = await User.find({ isDemo: { $ne: true } }).sort({ _id: 1 }).lean();
+    return {
+      users: real,
+      tasks: await Task.find({ creatorId: { $nin: ids } }).sort({ _id: 1 }).lean(),
+      progress: await TaskProgress.find({ menteeId: { $in: real.map((u) => u._id) } }).sort({ _id: 1 }).lean(),
+      notifications: await Notification.find({ userId: { $in: real.map((u) => u._id) } }).sort({ _id: 1 }).lean(),
+      push: await PushSubscription.find().sort({ _id: 1 }).lean(),
+    };
+  };
+
+  test("a reset leaves a real user's data identical", async () => {
+    await resetDemo();
+    const mentor = await realUser('real.mentor@example.com', 'mentor', { inviteCode: 'GRP-REAL-0001' });
+    const mentee = await realUser('real.approved@example.com', 'mentee', { mentorId: mentor._id, mentorLinkStatus: 'approved' });
+    const deadline = new Date(Date.now() + 48 * 3600_000);
+    const groupTask = await Task.create({ type: 'group', title: 'Real group task', creatorId: mentor._id, mentorId: mentor._id, deadline });
+    await Task.create({ type: 'personal', title: 'Real personal task', creatorId: mentee._id, deadline });
+    // A real mentor's task is picked by its owner only, never by who it is assigned to
+    const sam = await User.findOne({ email: DEMO_EMAILS.mentee });
+    await Task.create({ type: 'private', title: 'Assigned to a demo user', creatorId: mentor._id, mentorId: mentor._id, assignedToId: sam!._id, deadline });
+    await TaskProgress.create({ taskId: groupTask._id, menteeId: mentee._id, comments: [{ by: mentor._id, text: 'Nice', at: new Date() }] });
+    await Notification.create({ userId: mentee._id, type: 'comment', text: 'Real comment', taskId: groupTask._id });
+    await Notification.create({ userId: mentor._id, type: 'join_request', text: 'Real request' });
+    await PushSubscription.create({ userId: mentee._id, endpoint: 'https://fcm.googleapis.com/fcm/send/real', keys: { p256dh: 'p', auth: 'a' } });
+
+    const before = await snapshot();
+    assert.equal(before.tasks.length, 3);
+    await resetDemo();
+    assert.deepEqual(await snapshot(), before);
+    await assertFreshSeed();
+    await clearRealData();
+  });
+
+  test('a real user linked to the demo mentor becomes solo', async () => {
+    const mentor = await User.findOne({ email: DEMO_EMAILS.mentor });
+    const user = await realUser('real.linked@example.com', 'mentee', { mentorId: mentor!._id, mentorLinkStatus: 'approved' });
+    await resetDemo();
+    const after = await User.findById(user._id);
+    assert.ok(after, 'the account must survive');
+    assert.equal(after.mentorId, null);
+    assert.equal(after.mentorLinkStatus, 'none');
+    await clearRealData();
+  });
+
+  test('visitor changes are gone and the seed is back', async () => {
+    const m = await demoLogin('mentor');
+    const e = await demoLogin('mentee');
+    await api('POST', '/tasks', { title: 'Visitor group task', type: 'group', deadline: inHours(48) }, m.token);
+    await api('POST', '/tasks', { title: 'Visitor personal task', type: 'personal', deadline: inHours(48) }, e.token);
+    await PushSubscription.create({ userId: m.user.id, endpoint: 'https://fcm.googleapis.com/fcm/send/demo', keys: { p256dh: 'p', auth: 'a' } });
+    await resetDemo();
+    await assertFreshSeed();
+    assert.equal(await Task.countDocuments(), SEEDED_TASKS);
+    assert.equal(await PushSubscription.countDocuments(), 0);
+    assert.equal(await User.countDocuments(), 5);
+  });
+
+  test('two resets at once end with one seed', async () => {
+    await Promise.all([resetDemo(), resetDemo()]);
+    await assertFreshSeed();
+    assert.equal(await Task.countDocuments(), SEEDED_TASKS);
+  });
+
+  test('an interrupted reset can run again', async () => {
+    await Task.deleteMany({ creatorId: { $in: await demoUserIds() } });
+    await User.deleteMany({ email: { $in: ['demo.priya@example.com', DEMO_EMAILS.mentor] } });
+    await resetDemo();
+    await assertFreshSeed();
+  });
+
+  test('a reset that fails half-way through seeding can run again', async (t) => {
+    const failing = t.mock.method(Notification, 'insertMany', async () => {
+      throw new Error('connection lost');
+    });
+    await assert.rejects(resetDemo(), /connection lost/);
+    failing.mock.restore();
+    await resetDemo();
+    await assertFreshSeed();
+    assert.equal(await Task.countDocuments(), SEEDED_TASKS);
+  });
+
+  test('demo files are released, shared ones are kept, and a storage error does not stop the seed', async (t) => {
+    const ids = await demoUserIds();
+    const task = await Task.findOne({ creatorId: { $in: ids }, title: 'Mock interview prep' });
+    const real = await realUser('real.files@example.com', 'mentee');
+    await Task.updateOne({ _id: task!._id }, { $set: { attachments: [attachment('nijatask/x/demo-only', ids[0]), attachment('nijatask/x/shared', ids[0])] } });
+    await Task.create({ type: 'personal', title: 'Keeps the shared file', creatorId: real._id, deadline: new Date(), attachments: [attachment('nijatask/x/shared', real._id)] });
+
+    const destroyed: string[] = [];
+    storage.enabled = true;
+    t.after(() => {
+      storage.enabled = false;
+    });
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(storage, 'destroy', async (publicId: string) => {
+      destroyed.push(publicId);
+      throw new Error('storage is down');
+    });
+
+    await resetDemo();
+    assert.deepEqual(destroyed, ['nijatask/x/demo-only']);
+    await assertFreshSeed();
+    await clearRealData();
+  });
+
+  test('demo accounts cannot upload', async () => {
+    const ref = { publicId: 'nijatask/x/new', kind: 'image', name: 'photo.png' };
+    const demoReadOnly = (r: Res) => {
+      assert.equal(r.status, 403, JSON.stringify(r.body));
+      assert.equal(r.body.code, 'DEMO_READ_ONLY');
+    };
+    const m = await demoLogin('mentor');
+    const e = await demoLogin('mentee');
+    const portfolio = await Task.findOne({ title: 'Build a personal portfolio page' });
+    for (const u of [m, e]) {
+      demoReadOnly(await api('POST', '/uploads/sign', { name: 'photo.png', size: 10 }, u.token));
+      demoReadOnly(await api('POST', '/tasks', { title: 'With file', type: 'personal', deadline: inHours(48), attachments: [ref] }, u.token));
+    }
+    demoReadOnly(await api('PATCH', `/tasks/${portfolio!._id}`, { attachments: [ref] }, m.token));
+    demoReadOnly(await api('POST', `/tasks/${portfolio!._id}/submit`, { submissionNote: 'Done', attachments: [ref] }, e.token));
+
+    // A file that is already attached can stay
+    await Task.updateOne({ _id: portfolio!._id }, { $set: { attachments: [attachment(ref.publicId, m.user.id)] } });
+    const kept = await api('PATCH', `/tasks/${portfolio!._id}`, { attachments: [ref] }, m.token);
+    assert.equal(kept.status, 200, JSON.stringify(kept.body));
+    assert.equal(kept.body.attachments.length, 1);
+  });
+
+  test('POST /internal/reset-demo works on a database with any name', async () => {
+    await disconnectDB();
+    await connectDB(mongo.getUri('other'));
+    const res = await fetch(`${base}/api/internal/reset-demo`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
+    assert.equal(res.status, 200);
+    await assertFreshSeed();
   });
 });

@@ -4,6 +4,7 @@ import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import type { IAttachment } from '../models/Attachment';
 import { HttpError } from '../utils/http';
+import { demoReadOnly } from '../middleware/demo';
 import { storage, type FileKind } from './storage';
 
 /** Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html...) is rejected. */
@@ -88,9 +89,10 @@ export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 /**
  * Turns the list sent by the client into verified files.
  * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format).
+ * Demo accounts cannot add new files.
  */
 export const resolveAttachments = async (
-  userId: unknown,
+  user: { _id: unknown; isDemo?: boolean },
   refs: AttachmentRef[],
   existing: IAttachment[] = []
 ): Promise<IAttachment[]> => {
@@ -104,8 +106,9 @@ export const resolveAttachments = async (
       result.push(kept);
       continue;
     }
+    if (user.isDemo) throw demoReadOnly();
     if (!storage.enabled) throw new HttpError(503, 'File uploads are not enabled yet');
-    if (!ref.publicId.startsWith(userPrefix(userId))) throw new HttpError(400, 'File not found or it does not belong to you');
+    if (!ref.publicId.startsWith(userPrefix(user._id))) throw new HttpError(400, 'File not found or it does not belong to you');
 
     const { ext, kind } = ruleFor(ref.name, '');
     if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
@@ -124,7 +127,7 @@ export const resolveAttachments = async (
       name: cleanName(ref.name),
       size: info.bytes,
       format: kind === 'raw' ? ext : info.format,
-      uploadedBy: userId as IAttachment['uploadedBy'],
+      uploadedBy: user._id as IAttachment['uploadedBy'],
       at: new Date(),
     });
   }

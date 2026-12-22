@@ -207,7 +207,7 @@ router.post('/', async (req: AuthRequest, res) => {
   }
 
   // Files are verified once, all copies of a series share the same files
-  const attachments = await resolveAttachments(user._id, data.attachments ?? []);
+  const attachments = await resolveAttachments(user, data.attachments ?? []);
 
   // Weekly series: the same task N times, each one week later; a sequence number is added to the title
   const count = data.repeatWeeks ?? 1;
@@ -402,7 +402,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
 
   const removedFiles: IAttachment[] = [];
   if (data.attachments !== undefined) {
-    const next = await resolveAttachments(user._id, data.attachments, task.attachments);
+    const next = await resolveAttachments(user, data.attachments, task.attachments);
     removedFiles.push(...removedFrom(task.attachments, next));
     task.attachments = next;
   }
@@ -461,7 +461,7 @@ router.post('/:id/submit', async (req: AuthRequest, res) => {
     throw new HttpError(409, 'This task has already been approved by the mentor');
   }
 
-  const attachments = refs ? await resolveAttachments(user._id, refs, progress.attachments) : progress.attachments;
+  const attachments = refs ? await resolveAttachments(user, refs, progress.attachments) : progress.attachments;
   if (!submissionNote && attachments.length === 0) throw new HttpError(400, SUBMIT_EMPTY);
 
   const now = new Date();

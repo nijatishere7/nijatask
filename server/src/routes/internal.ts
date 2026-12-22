@@ -5,8 +5,7 @@ import { HttpError } from '../utils/http';
 import { runDeadlineReminders } from '../services/reminders';
 import { storage } from '../services/storage';
 import { deleteFiles, findOrphanFiles } from '../services/cleanup';
-import mongoose from 'mongoose';
-import { isDemoDatabaseName, resetDemo } from '../services/demo';
+import { resetDemo } from '../services/demo';
 
 /**
  * For the external scheduler: a free Render server sleeps when idle and its internal timer does not run.
@@ -40,13 +39,10 @@ router.post('/cleanup-files', async (req, res) => {
   res.json({ ok: true, ...(await deleteFiles(await findOrphanFiles())) });
 });
 
-// Once a day (demo deployment only): wipes everything visitors did and seeds the demo data again.
-// 404 when the demo is off, so a real deployment can never be wiped through this address.
+// Once a day (demo mode only): replaces the demo accounts and their data with a fresh seed. Real accounts are not touched.
+// 404 when the demo is off.
 router.post('/reset-demo', async (req, res) => {
   if (!env.demoMode || !authorized(req.get('authorization'))) throw new HttpError(404, 'Not found');
-  if (!isDemoDatabaseName(mongoose.connection.db?.databaseName)) {
-    throw new HttpError(409, 'Refusing to reset: database name must start with "nijatask"');
-  }
   await resetDemo();
   res.json({ ok: true });
 });

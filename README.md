@@ -6,7 +6,7 @@ A mentor–mentee task and progress tracker: mentors assign work, mentees submit
 
 **https://nijatask.vercel.app**
 
-Use the **Try as mentor** and **Try as mentee** buttons on the login page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot change passwords, push settings or group codes, or remove group members.
+Use the **Try as mentor** and **Try as mentee** buttons on the login page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot upload files, change passwords, push settings or group codes, or remove group members.
 
 The API runs on a free Render instance, so the first request after a quiet period can take up to a minute.
 
