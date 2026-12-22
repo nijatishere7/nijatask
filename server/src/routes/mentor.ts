@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import type { Types } from 'mongoose';
 import User, { type MentorLinkStatus } from '../models/User';
-import { protect, requirePasswordChanged, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, objectId, parse } from '../utils/http';
-import { generateCode, generateUniqueInviteCode, hashCode, RESET_CODE_TTL_MS } from '../utils/codes';
+import { generateUniqueInviteCode } from '../utils/codes';
 import { ensureProgressForNewMentee } from '../services/progress';
 import { notify } from '../services/notifications';
 import { forbidDemo } from '../middleware/demo';
 
 const router = Router();
 
-router.use(protect, requirePasswordChanged, requireRole('mentor'));
+router.use(protect, requireRole('mentor'));
 
 const toSummary = (u: { _id: unknown; fullName: string; email: string; updatedAt: Date }) => ({
   id: String(u._id),
@@ -91,29 +91,6 @@ router.delete('/mentees/:id', forbidDemo, async (req: AuthRequest, res) => {
       : `${mentor.fullName} declined your join request. You can apply again with a different group code`
   );
   res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
-});
-
-// If a mentee forgets their password: a one-time reset code. The mentor hands the code to the mentee in person (there is no email).
-// The code is not a password: the mentee sets the new password themselves and the mentor never knows it.
-router.post('/mentees/:id/reset-code', forbidDemo, async (req: AuthRequest, res) => {
-  const mentor = currentUser(req);
-  const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['approved']);
-  if (mentee.deactivatedAt) throw new HttpError(400, 'This account is deactivated');
-
-  const code = generateCode('RST');
-  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MS);
-  mentee.resetCodeHash = hashCode(code);
-  mentee.resetCodeExpiresAt = expiresAt;
-  mentee.resetCodeAttempts = 0;
-  await mentee.save();
-
-  // Let the mentee know: if they did not ask for it, they can talk to their mentor
-  await notify(
-    [mentee._id],
-    'password_reset',
-    `${mentor.fullName} created a password reset code for you. If you did not ask for it, contact your mentor`
-  );
-  res.status(201).json({ code, expiresAt });
 });
 
 // Renew the group code (the old code becomes invalid immediately, existing mentees are not affected)

@@ -11,7 +11,7 @@ Server (from the repo root):
 ```powershell
 cd server; npm install; copy .env.example .env   # then fill in .env
 npm run dev          # uses the database in .env
-npm run dev:memory   # temporary in-memory DB (prints mentor codes and test session tokens); with DEMO_MODE=1 it also seeds demo data
+npm run dev:memory   # temporary in-memory DB (prints test session tokens); with DEMO_MODE=1 it also seeds demo data
 ```
 
 Client (in a second terminal started at the repo root):
@@ -35,8 +35,6 @@ All scripts connect to the database in `.env`.
 
 | Command | What it does |
 |---|---|
-| `npm run mentor-invite -- --name "Jane Doe" [--days 7]` | Mentor invite code (`--list`, `--revoke CODE`) |
-| `npm run reset-password -- --email name@example.com` | Temporary password; must be changed at first login |
 | `npm run update-user -- --email name@example.com [--name "Jane Doe"] [--new-email new@example.com] [--yes]` | Fixes a name or email; without `--yes` it only previews |
 | `npm run transfer-mentees -- --from mentor1@example.com --to mentor2@example.com` | Moves mentees to another mentor (`--mentee` for one) |
 | `npm run deactivate-user -- --email name@example.com [--undo]` | Blocks an account without deleting it |
@@ -51,7 +49,6 @@ All scripts connect to the database in `.env`.
 > **`reset-all`:** wipes all collections and the Cloudinary `nijatask/` folder.
 > - Without `--confirm` it only shows counts; to delete, type the database name.
 > - Indexes are kept.
-> - Afterwards, create a new `mentor-invite`.
 
 ## Production
 
@@ -121,7 +118,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 - Set `DEMO_MODE=1` on the server. Leave it empty to turn the demo off.
 - The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/options` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, `POST /api/auth/demo` and `reset-demo` return 404 like an unknown route.
-- Demo accounts are read-only for password, push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`). Logging in with a demo email and a typed password always fails.
+- Demo accounts are read-only for push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`).
 - Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) does the same. The reset still works when Cloudinary is not configured.
 - Demo mode can share a database with real accounts. The reset deletes only the demo accounts, the tasks they own, the related progress, notifications and push subscriptions, and files no longer used by anything else. A real account linked to the demo mentor is kept and unlinked.
 - With file upload on, keep the daily `cleanup-files` job (step 3 above): it removes any file a reset could not delete.
@@ -142,6 +139,6 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 - Atlas M0 has no automatic backups: run `npm run backup` weekly.
 
-> **Note:** backup files are not encrypted and hold all user data (emails, password hashes).
+> **Note:** backup files are not encrypted and hold all user data (names, emails, tasks).
 > - Don't keep them in synced folders (OneDrive, Dropbox).
 > - Put them in an encrypted archive (e.g. 7-Zip AES-256) before moving them anywhere.

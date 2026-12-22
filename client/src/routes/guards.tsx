@@ -73,7 +73,7 @@ function useUserRefresh() {
   }, [signedIn, pathname, tick]);
 }
 
-/** The main part of the app: any signed-in user with a valid password */
+/** The main part of the app: any signed-in user */
 export function RequireAuth() {
   const { user, loading, offline } = useAuth();
   const location = useLocation();
@@ -82,11 +82,10 @@ export function RequireAuth() {
   if (loading) return <FullScreenLoader />;
   if (!user && offline) return <OfflineScreen />;
   if (!user) return <Navigate to={PATHS.login} replace state={{ from: location.pathname + location.search }} />;
-  if (user.mustChangePassword) return <Navigate to={PATHS.forcePassword} replace />;
   return <Outlet />;
 }
 
-/** Login/register pages: if already signed in, send the user back to where they came from */
+/** The sign-in page: if already signed in, send the user back to where they came from */
 export function GuestOnly() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -98,11 +97,8 @@ export function GuestOnly() {
   return <Outlet />;
 }
 
-/** Forced password change page for a user who signed in with a temporary password */
-export function RequirePasswordChange() {
-  const { user, loading } = useAuth();
-  if (loading) return <FullScreenLoader />;
-  if (!user) return <Navigate to={PATHS.login} replace />;
-  if (!user.mustChangePassword) return <Navigate to={PATHS.home} replace />;
-  return <Outlet />;
+/** An address that used to lead to a sign-up or password page. The page to return to after signing in is kept. */
+export function ToSignIn() {
+  const { state } = useLocation();
+  return <Navigate to={PATHS.login} replace state={state} />;
 }

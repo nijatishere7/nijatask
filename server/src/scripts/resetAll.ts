@@ -51,6 +51,5 @@ runCli(USAGE, { confirm: { type: 'string' } }, async (values) => {
 
   // Files first: if interrupted, the database is still intact and the script can be run again
   await wipeAll(targets);
-  console.log(`Database: ${collections.length} collection(s) emptied (indexes kept).`);
-  console.log('\nNext: create a mentor invite: npm run mentor-invite -- --name "Full Name"\n');
+  console.log(`Database: ${collections.length} collection(s) emptied (indexes kept).\n`);
 });

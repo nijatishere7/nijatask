@@ -27,7 +27,7 @@ export const signToken = (user: UserDoc): string =>
 
 /**
  * Verifies the token and reads the user from the database on EVERY request.
- * This way role, mentor link and password changes take effect immediately.
+ * This way role, mentor link and token version changes take effect immediately.
  */
 export const protect = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   const header = req.headers.authorization;
@@ -47,18 +47,10 @@ export const protect = async (req: AuthRequest, res: Response, next: NextFunctio
     throw new HttpError(401, 'Your session has expired, please sign in again');
   }
 
-  // A new token once a day: someone who uses the app is never signed out, while a password change still invalidates all of them
+  // A new token once a day: someone who uses the app is never signed out, while raising tokenVersion still invalidates all of them
   if (Date.now() / 1000 - payload.iat > RENEW_AFTER_S) res.setHeader(RENEWED_TOKEN_HEADER, signToken(user));
 
   req.user = user;
-  next();
-};
-
-/** A user signed in with a temporary password must change it first */
-export const requirePasswordChanged = (req: AuthRequest, _res: Response, next: NextFunction): void => {
-  if (req.user?.mustChangePassword) {
-    throw new HttpError(403, 'Change your password to continue', 'PASSWORD_CHANGE_REQUIRED');
-  }
   next();
 };
 

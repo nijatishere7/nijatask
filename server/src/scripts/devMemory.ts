@@ -1,6 +1,6 @@
 /**
  * For trying things out without touching the real database: starts the server with a temporary
- * in-memory MongoDB and prints a few mentor invite codes, plus session tokens for a solo user, a mentor and
+ * in-memory MongoDB and prints session tokens for a solo user, a mentor and
  * a mentee (there is no other way to be a Google user here). All data is lost when the server stops.
  *
  *   npm run dev:memory
@@ -10,9 +10,8 @@ import { env } from '../config/env';
 import { connectDB } from '../config/db';
 import { createApp } from '../app';
 import { signToken } from '../middleware/auth';
-import MentorInvite from '../models/MentorInvite';
 import User from '../models/User';
-import { generateCode, generateUniqueInviteCode, hashCode } from '../utils/codes';
+import { generateUniqueInviteCode } from '../utils/codes';
 import { startReminderScheduler } from '../services/reminders';
 import { seedDemo } from '../services/demo';
 
@@ -45,23 +44,11 @@ const main = async () => {
   // MONGO_URI from .env is NOT used, only the in-memory database
   await connectDB(mongo.getUri('nijatask_demo'));
 
-  const codes: string[] = [];
-  for (let i = 1; i <= 3; i++) {
-    const code = generateCode('MNT');
-    await MentorInvite.create({
-      codeHash: hashCode(code),
-      label: `Demo mentor ${i}`,
-      expiresAt: new Date(Date.now() + 24 * 3600_000),
-    });
-    codes.push(code);
-  }
-
   const testUsers = await createTestUsers();
   if (env.demoMode) await seedDemo();
 
   createApp().listen(env.port, () => {
     console.log(`\n[DEMO] Server running at http://localhost:${env.port} (temporary in-memory database)`);
-    console.log('[DEMO] Mentor invite codes:', codes.join('  '));
     console.log(`[DEMO] Session tokens: in the browser console run localStorage.setItem('${TOKEN_KEY}', '<token>'), then reload the page`);
     for (const [name, user] of Object.entries(testUsers)) console.log(`[DEMO]   ${name}: ${signToken(user)}`);
     if (env.demoMode) console.log('[DEMO] Demo: use the buttons on the login page');

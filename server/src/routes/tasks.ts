@@ -5,7 +5,7 @@ import Task, { TASK_TYPES, groupIncludes, groupMemberFilter, type TaskDoc } from
 import TaskProgress, { COMMENT_LIMIT, HISTORY_LIMIT, type HistoryAction, type ITaskProgress } from '../models/TaskProgress';
 import Notification from '../models/Notification';
 import User, { approvedMentorId, findApprovedMentees, type UserDoc } from '../models/User';
-import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, objectId, parse } from '../utils/http';
 import { ensureProgressRows, menteesProgress, serializeProgress } from '../services/progress';
 import { notify, quote } from '../services/notifications';
@@ -14,7 +14,7 @@ import type { IAttachment } from '../models/Attachment';
 
 const router = Router();
 
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 // ---------- Schemas ----------
 

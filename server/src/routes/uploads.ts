@@ -2,14 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { approvedMentorId } from '../models/User';
-import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, parse } from '../utils/http';
 import { forbidDemo } from '../middleware/demo';
 import { storage } from '../services/storage';
 import { checkSize, formatsFor, newPublicId, ruleFor, uploadConfig } from '../services/attachments';
 
 const router = Router();
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 const signSchema = z.object({
   name: z.string({ message: 'File name is missing' }).trim().min(1).max(200),

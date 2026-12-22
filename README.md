@@ -6,17 +6,17 @@ A mentor–mentee task and progress tracker: mentors assign work, mentees submit
 
 **https://nijatask.vercel.app**
 
-Use the **Try as mentor** and **Try as mentee** buttons on the login page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot upload files, change passwords, push settings or group codes, or remove group members.
+Use the **Try as mentor** and **Try as mentee** buttons on the login page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot upload files, change push settings or group codes, or remove group members.
 
 The API runs on a free Render instance, so the first request after a quiet period can take up to a minute.
 
 ## How it works
 
-There is no admin panel. Access is managed with codes:
+There is no admin panel. People sign in with Google (or try the demo), and groups are joined with codes:
 
-1. The coordinator (whoever runs the server) generates a one-time mentor invite code (`MNT-XXXX-XXXX`) with a CLI script.
-2. A mentor registers with that code and gets a group code (`GRP-XXXX-XXXX`).
-3. Mentees register with the group code and wait on a screen until the mentor approves them.
+1. A new account can be used alone, for personal tasks.
+2. Creating a group makes you its mentor and gives you a group code (`GRP-XXXX-XXXX`).
+3. Mentees join with the group code or invite link and wait until the mentor approves them.
 4. The mentor creates tasks; mentees work on them, submit a note, link or files, and the mentor approves or requests changes with feedback.
 
 ## Features
@@ -38,8 +38,7 @@ There is no admin panel. Access is managed with codes:
 - Installable PWA with an offline app shell
 
 **Accounts and security**
-- JWT sessions, bcrypt hashing, rate limiting, hashed one-time codes, Zod validation, sessions invalidated on password change
-- Password recovery without email: a mentor issues a one-hour, one-time reset code for a mentee; the coordinator resets a mentor's password from the CLI
+- Google sign-in (no passwords are stored), JWT sessions, rate limiting, Zod validation
 - Light and dark theme, English UI
 
 ## Tech stack
@@ -49,7 +48,7 @@ There is no admin panel. Access is managed with codes:
 | Client | React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, hand-written service worker and web app manifest |
 | Server | Node.js 20+, Express 5, TypeScript |
 | Data | MongoDB, Mongoose 9 |
-| Auth and validation | JWT, bcryptjs, Zod 4, Helmet, express-rate-limit |
+| Auth and validation | Google sign-in, JWT, Zod 4, Helmet, express-rate-limit |
 | Files and push | Cloudinary, Web Push (VAPID) |
 | Tests | node:test with mongodb-memory-server (server), Vitest (client) |
 | Hosting | Vercel (client), Render (server), MongoDB Atlas, cron-job.org |
@@ -72,7 +71,7 @@ $env:DEMO_MODE='1'; $env:JWT_SECRET='<paste the generated secret>'; $env:MONGO_U
 
 `npm run dev:memory` only needs `JWT_SECRET` (32+ characters) and `MONGO_URI` to be set, because the config requires them; the connection string is ignored in favour of the in-memory database. `DEMO_MODE=1` seeds demo data and enables the one-click demo buttons. You can put these variables in `server/.env` instead (copy `server/.env.example`). On bash use `DEMO_MODE=1 JWT_SECRET=... MONGO_URI=mongodb://unused npm run dev:memory`.
 
-The server prints three mentor invite codes and session tokens for a solo user, a mentor and a mentee (put one in the browser's `localStorage` under `nijatask_token` and reload), and listens on `http://localhost:5000`. All data is lost when it stops.
+The server prints session tokens for a solo user, a mentor and a mentee (put one in the browser's `localStorage` under `nijatask_token` and reload), and listens on `http://localhost:5000`. All data is lost when it stops.
 
 Client, in a second terminal started at the repo root:
 
@@ -111,7 +110,7 @@ server/                Express API
   src/routes/          auth, tasks, mentor, notifications, push, uploads, internal
   src/models/          Mongoose models
   src/services/        reminders, demo seeding, reset, storage
-  src/scripts/         operator CLI (invites, backup, reports, ...)
+  src/scripts/         operator CLI (backup, reports, ...)
   src/tests/           API and demo-mode tests
 docs/OPERATIONS.md     CLI scripts, deployment and operations
 PRODUCT.md, DESIGN.md  product context and design system
@@ -122,12 +121,10 @@ PRODUCT.md, DESIGN.md  product context and design system
 | Route | Page |
 |---|---|
 | `/` | Tasks, grouped by time (`/?task=<id>` deep link, `?type=` filter) |
-| `/login`, `/register` | Sign in, sign up with a group code or mentor invite code |
-| `/reset-password` | Password recovery with a one-time code |
-| `/change-password` | Forced password change after a temporary password |
-| `/group` | Create a group or join one with a code; mentor: invite link, join requests, mentee progress, reset codes; mentee: their mentor, leaving the group |
+| `/login` | Sign in with Google, or try the demo |
+| `/group` | Create a group or join one with a code; mentor: invite link, join requests, mentee progress; mentee: their mentor, leaving the group |
 | `/join/<code>` | Invite link: whose group it is, and sending a join request |
-| `/profile` | Account settings, password, push preferences |
+| `/profile` | Account details, push preferences |
 | `/guide` | User guide (install, notifications, file limits) |
 | `/privacy` | Privacy notice |
 

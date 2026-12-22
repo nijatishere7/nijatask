@@ -44,11 +44,10 @@ export const createApp = () => {
 
   // Brute-force protection: only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
   const authLimiter = limiter(20, 'Too many failed attempts. Try again in 15 minutes.', true);
-  app.use(['/api/auth/login', '/api/auth/register', '/api/auth/join-mentor', '/api/auth/change-password', '/api/auth/reset-password', '/api/auth/google', '/api/group/invite'], authLimiter);
-  // Successful registrations are not counted above: a separate, wider limit stops mass account creation from one address
+  app.use(['/api/auth/join-mentor', '/api/auth/google', '/api/group/invite'], authLimiter);
   // Demo logins always succeed, so they are counted: stops a script from hammering the shared accounts
   app.post('/api/auth/demo', limiter(30, 'Too many demo logins. Try again in 15 minutes.'));
-  app.use('/api/auth/register', limiter(60, 'Too many sign-ups from this network. Try again in 15 minutes.'));
+  // Successful sign-ins are not counted above: a separate, wider limit stops mass account creation from one address
   app.use('/api/auth/google', limiter(60, 'Too many sign-ins from this network. Try again in 15 minutes.'));
   app.use('/api', limiter(600, 'Too many requests. Try again in a little while.'));
 

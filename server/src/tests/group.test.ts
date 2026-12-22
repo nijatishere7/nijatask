@@ -277,9 +277,9 @@ describe('closing a group', () => {
 
 describe('requests that race with closing', () => {
   /** Lets the group close just before the given write of the request under test */
-  const closeBefore = (method: 'findOneAndUpdate' | 'create', mentor: UserDoc) => {
-    const original = (User[method] as (...args: unknown[]) => unknown).bind(User);
-    const stub = mock.method(User, method, (async (...args: unknown[]) => {
+  const closeBeforeLinking = (mentor: UserDoc) => {
+    const original = (User.findOneAndUpdate as (...args: unknown[]) => unknown).bind(User);
+    const stub = mock.method(User, 'findOneAndUpdate', (async (...args: unknown[]) => {
       stub.mock.restore();
       await closeGroup(mentor);
       return original(...args);
@@ -290,7 +290,7 @@ describe('requests that race with closing', () => {
   test('a join request does not link to a closed group', async () => {
     const mentor = await newGroup();
     const mentee = await person('Racer');
-    const stub = closeBefore('findOneAndUpdate', mentor.user);
+    const stub = closeBeforeLinking(mentor.user);
     try {
       const r = await api('POST', '/auth/join-mentor', { code: mentor.code }, mentee.token);
       assert.equal(r.status, 400);
@@ -300,18 +300,6 @@ describe('requests that race with closing', () => {
     }
     assert.deepEqual(await link(mentee), SOLO);
     assert.equal(await Notification.countDocuments({ userId: mentor.user._id, type: 'join_request' }), 0);
-  });
-
-  test('a registration with the group code does not link to a closed group', async () => {
-    const mentor = await newGroup();
-    const stub = closeBefore('create', mentor.user);
-    try {
-      const r = await api('POST', '/auth/register', { fullName: 'Racer', email: 'racer@example.com', password: 'Password123!', role: 'mentee', code: mentor.code });
-      assert.equal(r.status, 400);
-    } finally {
-      stub.mock.restore();
-    }
-    assert.equal(await User.exists({ email: 'racer@example.com' }), null);
   });
 
   test('an approval does not restore a link that closing has removed', async () => {

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, parse } from '../utils/http';
 import PushSubscription from '../models/PushSubscription';
 import { isPushEndpoint, pusher } from '../services/push';
 import { forbidDemo } from '../middleware/demo';
 
 const router = Router();
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 /** Maximum number of devices per user (older ones are removed) */
 const MAX_DEVICES = 10;

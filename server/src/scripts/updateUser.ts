@@ -4,7 +4,7 @@ import { requireArg, runCli } from './_cli';
 const USAGE = 'npm run update-user -- --email name@example.com [--name "New Name"] [--new-email new@example.com] [--yes]';
 const LABELS = { fullName: 'Full name', email: 'Email' };
 
-// Fixes a mistake in the name or email. Sessions stay open: the user signs in with the new email next time.
+// Fixes a mistake in the name or email. Sessions stay open. The next Google sign-in puts the Google email back.
 runCli(
   USAGE,
   { email: { type: 'string' }, name: { type: 'string' }, 'new-email': { type: 'string' }, yes: { type: 'boolean' } },

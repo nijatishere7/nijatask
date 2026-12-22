@@ -13,7 +13,6 @@ export type NotificationType =
   | 'join_rejected'
   | 'removed_from_group'
   | 'comment'
-  | 'password_reset'
   | 'group_closed';
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
@@ -29,7 +28,6 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   'join_rejected',
   'removed_from_group',
   'comment',
-  'password_reset',
   'group_closed',
 ];
 

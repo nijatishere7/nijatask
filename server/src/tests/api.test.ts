@@ -13,19 +13,18 @@ import { env } from '../config/env';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDB, disconnectDB } from '../config/db';
 import { createApp } from '../app';
-import MentorInvite from '../models/MentorInvite';
 import User from '../models/User';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import { runMigrations } from '../config/migrations';
 import { runDeadlineReminders } from '../services/reminders';
-import { generateCode, hashCode } from '../utils/codes';
 import { storage } from '../services/storage';
 import { pusher, type PushMessage } from '../services/push';
 import PushSubscription from '../models/PushSubscription';
 import Notification from '../models/Notification';
 import { exportDatabase, importDatabase, readBackup } from '../services/backup';
 import { updateUser } from '../services/updateUser';
+import { createUser } from './helpers';
 
 let mongo: MongoMemoryServer;
 let server: Server;
@@ -51,16 +50,10 @@ const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString()
 // State shared between tests
 const s: Record<string, any> = {}; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const createInvite = async (label: string, expiresInMs = 3600_000): Promise<string> => {
-  const code = generateCode('MNT');
-  await MentorInvite.create({ codeHash: hashCode(code), label, expiresAt: new Date(Date.now() + expiresInMs) });
-  return code;
-};
-
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await connectDB(mongo.getUri('nijatask_test'));
-  await Promise.all([User.init(), MentorInvite.init()]);
+  await User.init();
 
   server = createApp().listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -72,76 +65,36 @@ after(async () => {
   await mongo?.stop();
 });
 
-const register = (name: string, role: 'mentor' | 'mentee', code: string, password = 'Password123!') =>
-  api('POST', '/auth/register', {
-    fullName: name,
-    email: `${name
-      .normalize('NFD')
-      .replace(/[^A-Za-z\s]/g, '')
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '.')}@example.com`,
-    password,
-    role,
-    code,
+const mentorUser = (name: string) => createUser(name, { mentor: true });
+/** A mentee whose request to join the mentor's group is still waiting */
+const menteeOf = (name: string, mentor: { user: { id: string } }) => createUser(name, { mentorId: mentor.user.id });
+const join = (code: unknown, token: string) => api('POST', '/auth/join-mentor', { code }, token);
+
+describe('Removed password and invite code routes', () => {
+  test('setup: two mentors', async () => {
+    s.mentorA = await mentorUser('Mentor A');
+    s.mentorB = await mentorUser('Mentor B');
   });
 
-describe('Mentor registration (one-time invite code)', () => {
-  test('cannot become a mentor with a wrong code', async () => {
-    const r = await register('Saxta Mentor', 'mentor', 'NIJA-MENTOR-2026');
-    assert.equal(r.status, 400);
-  });
-
-  test('an expired code does not work', async () => {
-    const code = await createInvite('Old', -1000);
-    const r = await register('Gec Mentor', 'mentor', code);
-    assert.equal(r.status, 400);
-  });
-
-  test('registration with a valid code creates a group code', async () => {
-    const code = await createInvite('Mentor A');
-    const r = await register('Mentor A', 'mentor', code.toLowerCase()); // lowercase is accepted too
-    assert.equal(r.status, 201);
-    assert.match(r.body.user.inviteCode, /^GRP-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    assert.equal(r.body.user.passwordHash, undefined);
-    s.mentorA = r.body;
-    s.inviteA = code;
-  });
-
-  test('the same invite code cannot be used twice', async () => {
-    const r = await register('Mentor Klon', 'mentor', s.inviteA);
-    assert.equal(r.status, 400);
-  });
-
-  test('ikinci mentor', async () => {
-    const r = await register('Mentor B', 'mentor', await createInvite('Mentor B'));
-    assert.equal(r.status, 201);
-    s.mentorB = r.body;
-  });
-
-  test('registering again with the same email returns 409', async () => {
-    const r = await register('Mentor B', 'mentor', await createInvite('x'));
-    assert.equal(r.status, 409);
-  });
-
-  test('a wrong code does not reveal that the email is already registered', async () => {
-    for (const role of ['mentor', 'mentee'] as const) {
-      const r = await register('Mentor B', role, 'GRP-XXXX-XXXX');
-      assert.equal(r.status, 400, role);
+  test('registration, password sign-in, password reset and change, and reset codes answer 404', async () => {
+    const mentee = await createUser('Gone Mentee', { mentorId: s.mentorB.user.id, status: 'approved' });
+    for (const path of ['/auth/register', '/auth/login', '/auth/reset-password', '/auth/change-password', `/mentor/mentees/${mentee.user.id}/reset-code`]) {
+      const r = await api('POST', path, {}, s.mentorB.token);
+      assert.equal(r.status, 404, path);
     }
+    await User.deleteOne({ _id: mentee.user.id });
   });
 });
 
 describe('Mentee joining and mentor approval', () => {
   test('a mentee joins with the code and is waiting for approval', async () => {
-    const r = await register('Mentee One', 'mentee', s.mentorA.user.inviteCode);
-    assert.equal(r.status, 201);
-    assert.equal(r.body.user.mentorLinkStatus, 'pending');
-    assert.equal(r.body.user.mentorName, 'Mentor A');
-    s.m1 = r.body;
+    s.m1 = await createUser('Mentee One');
+    const r = await join(s.mentorA.user.inviteCode.toLowerCase(), s.m1.token); // lowercase is accepted too
+    assert.equal(r.status, 200);
+    assert.equal(r.body.mentorLinkStatus, 'pending');
+    assert.equal(r.body.mentorName, 'Mentor A');
 
-    const r2 = await register('Mentee Two', 'mentee', s.mentorB.user.inviteCode);
-    s.m2 = r2.body;
+    s.m2 = await menteeOf('Mentee Two', s.mentorB);
     await api('POST', `/mentor/mentees/${s.m2.user.id}/approve`, undefined, s.mentorB.token);
   });
 
@@ -274,8 +227,7 @@ describe('Task permissions', () => {
   });
 
   test('a mentee who joins later also appears in the mentor group list', async () => {
-    const r = await register('Mentee Three', 'mentee', s.mentorA.user.inviteCode);
-    s.m3 = r.body;
+    s.m3 = await menteeOf('Mentee Three', s.mentorA);
     await api('POST', `/mentor/mentees/${s.m3.user.id}/approve`, undefined, s.mentorA.token);
     const list = await api('GET', '/tasks', undefined, s.mentorA.token);
     const group = list.body.find((t: { _id: string }) => t._id === s.groupTask._id);
@@ -473,7 +425,7 @@ describe('Notifications and reminders', () => {
       fetch(`${base}/api/internal/reminders`, { method: 'POST', headers: auth ? { Authorization: auth } : {} });
     assert.equal((await call()).status, 404);
     assert.equal((await call('Bearer wrong-secret')).status, 404);
-    assert.equal((await call(process.env.CRON_SECRET)).status, 404); // "Bearer " olmadan
+    assert.equal((await call(process.env.CRON_SECRET)).status, 404); // without "Bearer "
 
     const t = await api('POST', '/tasks', { title: 'Cron check', type: 'personal', deadline: inHours(2) }, s.m1.token);
     const ok = await call(`Bearer ${process.env.CRON_SECRET}`);
@@ -519,23 +471,18 @@ describe('Input validation', () => {
     assert.equal(r.status, 400);
   });
 
-  test('an email sent as an object (NoSQL injection attempt) returns 400', async () => {
-    const r = await api('POST', '/auth/login', { email: { $ne: null }, password: 'x' });
+  test('a code sent as an object (NoSQL injection attempt) returns 400', async () => {
+    const r = await join({ $ne: null }, s.m1.token);
     assert.equal(r.status, 400);
   });
 
   test('malformed JSON returns 400', async () => {
-    const r = await api('POST', '/auth/login', '{bad json');
+    const r = await api('POST', '/tasks', '{bad json', s.m1.token);
     assert.equal(r.status, 400);
   });
 
   test('an invalid ID returns 400', async () => {
     const r = await api('PATCH', '/tasks/abc/status', { status: 'done' }, s.m1.token);
-    assert.equal(r.status, 400);
-  });
-
-  test('registration with a short password fails', async () => {
-    const r = await register('Short Password', 'mentee', s.mentorA.user.inviteCode, '123');
     assert.equal(r.status, 400);
   });
 });
@@ -546,8 +493,8 @@ describe('Code renewal and removing a mentee', () => {
     const r = await api('POST', '/mentor/invite-code/rotate', undefined, s.mentorA.token);
     assert.equal(r.status, 200);
     assert.notEqual(r.body.inviteCode, old);
-    const reg = await register('Late Mentee', 'mentee', old);
-    assert.equal(reg.status, 400);
+    const late = await createUser('Late Mentee');
+    assert.equal((await join(old, late.token)).status, 400);
     s.newInviteA = r.body.inviteCode;
   });
 
@@ -580,14 +527,7 @@ describe('Code renewal and removing a mentee', () => {
   });
 });
 
-describe('Session and password', () => {
-  test('a wrong password returns 401, a nonexistent email gets the same response', async () => {
-    const a = await api('POST', '/auth/login', { email: 'mentor.a@example.com', password: 'wrong-password' });
-    const b = await api('POST', '/auth/login', { email: 'missing@example.com', password: 'wrong-password' });
-    assert.equal(a.status, 401);
-    assert.deepEqual(a.body, b.body);
-  });
-
+describe('Sessions', () => {
   test('a forged token is rejected', async () => {
     const forged = s.mentorA.token.slice(0, -4) + 'AAAA';
     const r = await api('GET', '/auth/me', undefined, forged);
@@ -614,25 +554,11 @@ describe('Session and password', () => {
     assert.equal((await api('GET', '/auth/me', undefined, expired)).status, 401);
   });
 
-  test('after a password change the old token becomes invalid', async () => {
-    const r = await api(
-      'POST',
-      '/auth/change-password',
-      { currentPassword: 'Password123!', newPassword: 'NewPassword456!' },
-      s.mentorB.token
-    );
-    assert.equal(r.status, 200);
-    const old = await api('GET', '/auth/me', undefined, s.mentorB.token);
-    assert.equal(old.status, 401);
-    const fresh = await api('GET', '/auth/me', undefined, r.body.token);
-    assert.equal(fresh.status, 200);
-  });
-
-  test('a user signed in with a temporary password cannot continue without changing it', async () => {
-    await User.updateOne({ _id: s.m3.user.id }, { $set: { mustChangePassword: true } });
-    const r = await api('GET', '/tasks', undefined, s.m3.token);
-    assert.equal(r.status, 403);
-    assert.equal(r.body.code, 'PASSWORD_CHANGE_REQUIRED');
+  test('after the token version changes the old token becomes invalid', async () => {
+    const user = await createUser('Token Holder');
+    assert.equal((await api('GET', '/auth/me', undefined, user.token)).status, 200);
+    await User.updateOne({ _id: user.user.id }, { $inc: { tokenVersion: 1 } });
+    assert.equal((await api('GET', '/auth/me', undefined, user.token)).status, 401);
   });
 
   test('500 responses contain no internal error details', async () => {
@@ -646,14 +572,8 @@ describe('Coordinator and mentor tools (decline/removal notifications, switching
   const notes = async (token: string) => (await api('GET', '/notifications', undefined, token)).body.items as { type: string }[];
 
   test('setup: a mentor and 3 mentees', async () => {
-    const mentor = await register('Mentor Ce', 'mentor', await createInvite('Mentor Ce'));
-    assert.equal(mentor.status, 201);
-    s.mc = mentor.body;
-    for (const key of ['ca', 'cb', 'cc'] as const) {
-      const r = await register(`Mentee ${key.toUpperCase()}x`, 'mentee', mentor.body.user.inviteCode);
-      assert.equal(r.status, 201);
-      s[key] = r.body;
-    }
+    s.mc = await mentorUser('Mentor Ce');
+    for (const key of ['ca', 'cb', 'cc'] as const) s[key] = await menteeOf(`Mentee ${key.toUpperCase()}x`, s.mc);
     for (const key of ['ca', 'cb']) {
       const r = await api('POST', `/mentor/mentees/${s[key].user.id}/approve`, undefined, s.mc.token);
       assert.equal(r.status, 200);
@@ -698,14 +618,9 @@ describe('Coordinator and mentor tools (decline/removal notifications, switching
     assert.ok((await notes(s.ca.token)).some((n) => n.type === 'removed_from_group'));
   });
 
-  test('signing in with a deactivated account returns 403, and the group code of a deactivated mentor cannot be joined', async () => {
-    await User.updateOne({ _id: s.cc.user.id }, { $set: { deactivatedAt: new Date() } });
-    const login = await api('POST', '/auth/login', { email: s.cc.user.email, password: 'Password123!' });
-    assert.equal(login.status, 403);
-
+  test('the group code of a deactivated mentor cannot be joined', async () => {
     await User.updateOne({ _id: s.mc.user.id }, { $set: { deactivatedAt: new Date() } });
-    const join = await api('POST', '/auth/join-mentor', { code: s.mc.user.inviteCode }, s.ca.token);
-    assert.equal(join.status, 400);
+    assert.equal((await join(s.mc.user.inviteCode, s.ca.token)).status, 400);
   });
 });
 
@@ -715,10 +630,9 @@ describe('Selected mentees, weekly series, comments, archive', () => {
   const ids = (r: Res) => (r.body as { _id: string }[]).map((t) => t._id);
 
   test('setup: a mentor and 3 approved mentees', async () => {
-    const mentor = await register('Mentor Ne', 'mentor', await createInvite('Mentor Ne'));
-    s.mn = mentor.body;
+    s.mn = await mentorUser('Mentor Ne');
     for (const key of ['na', 'nb', 'nc'] as const) {
-      s[key] = (await register(`Mentee ${key.toUpperCase()}y`, 'mentee', mentor.body.user.inviteCode)).body;
+      s[key] = await menteeOf(`Mentee ${key.toUpperCase()}y`, s.mn);
       const r = await api('POST', `/mentor/mentees/${s[key].user.id}/approve`, undefined, s.mn.token);
       assert.equal(r.status, 200);
     }
@@ -874,15 +788,14 @@ describe('Files: upload permission, task material, submission file', () => {
   };
 
   test('setup: a mentor, 2 mentees and a mentee from another group', async () => {
-    const mentor = await register('Mentor Fa', 'mentor', await createInvite('Mentor Fa'));
-    s.mf = mentor.body;
+    s.mf = await mentorUser('Mentor Fa');
     for (const key of ['fa', 'fb'] as const) {
-      s[key] = (await register(`Mentee ${key.toUpperCase()}z`, 'mentee', mentor.body.user.inviteCode)).body;
+      s[key] = await menteeOf(`Mentee ${key.toUpperCase()}z`, s.mf);
       await api('POST', `/mentor/mentees/${s[key].user.id}/approve`, undefined, s.mf.token);
     }
-    const other = await register('Mentor Fo', 'mentor', await createInvite('Mentor Fo'));
-    s.fo = (await register('Mentee Foz', 'mentee', other.body.user.inviteCode)).body;
-    await api('POST', `/mentor/mentees/${s.fo.user.id}/approve`, undefined, other.body.token);
+    const other = await mentorUser('Mentor Fo');
+    s.fo = await menteeOf('Mentee Foz', other);
+    await api('POST', `/mentor/mentees/${s.fo.user.id}/approve`, undefined, other.token);
     const cfg = await api('GET', '/uploads/config', undefined, s.fa.token);
     assert.equal(cfg.body.enabled, true);
     assert.equal(cfg.body.maxFiles, 5);
@@ -997,13 +910,13 @@ describe('Files: upload permission, task material, submission file', () => {
   });
 
   test('an unapproved mentee cannot get a signature; one user cannot get more than 100 signatures an hour', async () => {
-    const mentor = await register('Mentor Lim', 'mentor', await createInvite('Mentor Lim'));
-    const pending = await register('Mentee Pending', 'mentee', mentor.body.user.inviteCode);
+    const mentor = await mentorUser('Mentor Lim');
+    const pending = await menteeOf('Mentee Pending', mentor);
     const sign = (token: string) => api('POST', '/uploads/sign', { name: 'a.pdf', size: 10, mime: 'application/pdf' }, token);
-    assert.equal((await sign(pending.body.token)).status, 403);
+    assert.equal((await sign(pending.token)).status, 403);
 
-    for (let i = 0; i < 100; i++) assert.equal((await sign(mentor.body.token)).status, 200);
-    const over = await sign(mentor.body.token);
+    for (let i = 0; i < 100; i++) assert.equal((await sign(mentor.token)).status, 200);
+    const over = await sign(mentor.token);
     assert.equal(over.status, 429);
     assert.match(over.body.message, /in an hour/);
     // The limit is per user: another mentor keeps getting signatures
@@ -1068,8 +981,8 @@ describe('Push notifications (Web Push)', () => {
   after(() => Object.assign(pusher, real));
 
   test('setup: a mentor and an approved mentee', async () => {
-    s.pm = (await register('Mentor Pu', 'mentor', await createInvite('Mentor Pu'))).body;
-    s.pa = (await register('Mentee Pa', 'mentee', s.pm.user.inviteCode)).body;
+    s.pm = await mentorUser('Mentor Pu');
+    s.pa = await menteeOf('Mentee Pa', s.pm);
     await api('POST', `/mentor/mentees/${s.pa.user.id}/approve`, undefined, s.pm.token);
     const cfg = await api('GET', '/push/config', undefined, s.pa.token);
     assert.deepEqual(cfg.body, { enabled: true, publicKey: 'test-public-key' });
@@ -1127,7 +1040,7 @@ describe('Push notifications (Web Push)', () => {
     assert.ok(sent.every((x) => !x.msg.title.includes('NijaTask')));
   });
 
-  test('when another account registers in the same browser, the subscription moves to it; deleting removes only your own subscription', async () => {
+  test('when another account signs in on the same browser, the subscription moves to it; deleting removes only your own subscription', async () => {
     await api('POST', '/push/subscriptions', { endpoint: fcm('pa'), keys }, s.pm.token);
     const sub = await PushSubscription.findOne({ endpoint: fcm('pa') });
     assert.equal(String(sub?.userId), s.pm.user.id);
@@ -1149,66 +1062,6 @@ describe('Push notifications (Web Push)', () => {
   });
 });
 
-describe('Password reset: one-time code from the mentor', () => {
-  const email = (body: { user: { email: string } }) => body.user.email;
-  const reset = (e: string, code: string, newPassword = 'NewPassword456!') =>
-    api('POST', '/auth/reset-password', { email: e, code, newPassword });
-  const issue = (menteeId: string, token: string) => api('POST', `/mentor/mentees/${menteeId}/reset-code`, undefined, token);
-
-  test('setup: two mentors, an approved mentee', async () => {
-    s.rm = (await register('Mentor Re', 'mentor', await createInvite('Mentor Re'))).body;
-    s.rx = (await register('Mentor Rx', 'mentor', await createInvite('Mentor Rx'))).body;
-    s.ra = (await register('Mentee Ra', 'mentee', s.rm.user.inviteCode)).body;
-    await api('POST', `/mentor/mentees/${s.ra.user.id}/approve`, undefined, s.rm.token);
-  });
-
-  test('only the mentor of that mentee can create the code', async () => {
-    assert.equal((await issue(s.ra.user.id, s.rx.token)).status, 404);
-    assert.equal((await issue(s.ra.user.id, s.ra.token)).status, 403);
-  });
-
-  test('a mentor creates a code, the mentee is notified; the new password is set with the code and old sessions are closed', async () => {
-    const r = await issue(s.ra.user.id, s.rm.token);
-    assert.equal(r.status, 201);
-    assert.match(r.body.code, /^RST-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    const n = await api('GET', '/notifications', undefined, s.ra.token);
-    assert.equal(n.body.items[0].type, 'password_reset');
-
-    // Wrong email or wrong code: same response
-    const wrongEmail = await reset('missing@example.com', r.body.code);
-    const wrongCode = await reset(email(s.ra), 'RST-AAAA-AAAA');
-    assert.equal(wrongEmail.status, 400);
-    assert.equal(wrongCode.status, 400);
-    assert.equal(wrongEmail.body.message, wrongCode.body.message);
-    assert.equal((await reset(email(s.ra), r.body.code, 'short')).status, 400);
-
-    // Lowercase and spaces are accepted too
-    const ok = await reset(email(s.ra), ` ${r.body.code.toLowerCase()} `);
-    assert.equal(ok.status, 200, JSON.stringify(ok.body));
-    assert.ok(ok.body.token);
-    assert.equal((await api('GET', '/auth/me', undefined, s.ra.token)).status, 401);
-    assert.equal((await api('POST', '/auth/login', { email: email(s.ra), password: 'NewPassword456!' })).status, 200);
-    // The code is single-use
-    assert.equal((await reset(email(s.ra), r.body.code, 'OtherPass789!')).status, 400);
-    s.ra.token = ok.body.token;
-  });
-
-  test('the code burns after 5 wrong attempts', async () => {
-    const r = await issue(s.ra.user.id, s.rm.token);
-    for (let i = 0; i < 5; i++) assert.equal((await reset(email(s.ra), 'RST-AAAA-AAAA')).status, 400);
-    assert.equal((await reset(email(s.ra), r.body.code)).status, 400);
-  });
-
-  test('an expired code is not accepted; a new code replaces the old one', async () => {
-    const first = await issue(s.ra.user.id, s.rm.token);
-    const second = await issue(s.ra.user.id, s.rm.token);
-    assert.equal((await reset(email(s.ra), first.body.code)).status, 400);
-
-    await User.updateOne({ _id: s.ra.user.id }, { $set: { resetCodeExpiresAt: new Date(Date.now() - 1000) } });
-    assert.equal((await reset(email(s.ra), second.body.code)).status, 400);
-  });
-});
-
 describe('Backup', () => {
   test('export → delete → import restores the database with its types', async () => {
     const usersBefore = await User.countDocuments();
@@ -1222,7 +1075,7 @@ describe('Backup', () => {
 
     await User.deleteMany({});
     await Task.deleteMany({});
-    assert.equal((await api('POST', '/auth/login', { email: s.ra.user.email, password: 'NewPassword456!' })).status, 401);
+    assert.equal((await api('GET', '/auth/me', undefined, s.mn.token)).status, 401);
 
     const restored = await importDatabase(data);
     assert.equal(restored.users, usersBefore);
@@ -1234,7 +1087,23 @@ describe('Backup', () => {
     assert.equal(back.deadline.getTime(), sample.deadline.getTime());
     assert.ok(back.creatorId instanceof mongoose.Types.ObjectId);
     assert.ok(back.creatorId.equals(sample.creatorId));
-    assert.equal((await api('POST', '/auth/login', { email: s.ra.user.email, password: 'NewPassword456!' })).status, 200);
+    assert.equal((await api('GET', '/auth/me', undefined, s.mn.token)).status, 200);
+  });
+
+  test('an older backup with mentor invites and password fields restores without an error', async () => {
+    const db = mongoose.connection.db!;
+    await db.collection('mentorinvites').insertOne({ codeHash: 'old', label: 'Old invite', usedAt: null });
+    await User.collection.updateOne({ fullName: 'Mentor Ne' }, { $set: { passwordHash: 'old-hash', mustChangePassword: true } });
+    const { data } = await exportDatabase();
+    await db.collection('mentorinvites').drop();
+
+    const restored = await importDatabase(data);
+    assert.equal(restored.mentorinvites, 1);
+    const me = await api('GET', '/auth/me', undefined, s.mn.token);
+    assert.equal(me.status, 200);
+    assert.equal(me.body.passwordHash, undefined);
+    assert.equal(me.body.mustChangePassword, undefined);
+    assert.equal((await api('GET', '/tasks', undefined, s.mn.token)).status, 200);
   });
 
   test('a corrupted file is rejected', () => {
@@ -1244,8 +1113,8 @@ describe('Backup', () => {
 
 describe('update-user script', () => {
   test('validates and changes name and email; does nothing without --yes', async () => {
-    const a = (await register('Wrong Name', 'mentor', await createInvite('Wrong Name'))).body;
-    const b = (await register('Other Mentor', 'mentor', await createInvite('Other Mentor'))).body;
+    const a = await mentorUser('Wrong Name');
+    const b = await mentorUser('Other Mentor');
     const oldEmail = a.user.email;
 
     const preview = await updateUser(oldEmail, { fullName: '  Sam Lee ', email: 'SAM.LEE@example.com' }, false);
@@ -1261,17 +1130,16 @@ describe('update-user script', () => {
     const me = await api('GET', '/auth/me', undefined, a.token);
     assert.equal(me.status, 200);
     assert.equal(me.body.fullName, 'Sam Lee');
-    assert.equal((await api('POST', '/auth/login', { email: 'sam.lee@example.com', password: 'Password123!' })).status, 200);
+    assert.equal(me.body.email, 'sam.lee@example.com');
     assert.deepEqual(await updateUser('sam.lee@example.com', { fullName: 'Sam Lee' }, true), []);
   });
 });
 
 describe('Operational stability: health, error reporting, CORS, parallel decision, comment limit', () => {
   test('setup: a mentor and 2 approved mentees', async () => {
-    const mentor = await register('Mentor Op', 'mentor', await createInvite('Mentor Op'));
-    s.mop = mentor.body;
+    s.mop = await mentorUser('Mentor Op');
     for (const key of ['opa', 'opb'] as const) {
-      s[key] = (await register(`Mentee ${key.toUpperCase()}x`, 'mentee', mentor.body.user.inviteCode)).body;
+      s[key] = await menteeOf(`Mentee ${key.toUpperCase()}x`, s.mop);
       await api('POST', `/mentor/mentees/${s[key].user.id}/approve`, undefined, s.mop.token);
     }
   });
@@ -1354,9 +1222,9 @@ describe('Coordinator scripts (in a separate process, on the test database)', ()
   };
 
   test('setup: two mentors and a mentee', async () => {
-    s.sa = (await register('Mentor Sa', 'mentor', await createInvite('Mentor Sa'))).body;
-    s.sb = (await register('Mentor Sb', 'mentor', await createInvite('Mentor Sb'))).body;
-    s.sm = (await register('Mentee Smx', 'mentee', s.sa.user.inviteCode)).body;
+    s.sa = await mentorUser('Mentor Sa');
+    s.sb = await mentorUser('Mentor Sb');
+    s.sm = await menteeOf('Mentee Smx', s.sa);
     await api('POST', `/mentor/mentees/${s.sm.user.id}/approve`, undefined, s.sa.token);
   });
 
@@ -1394,7 +1262,7 @@ describe('Coordinator scripts (in a separate process, on the test database)', ()
     const r = await runScript('deactivateUser.ts', ['--email', s.sm.user.email]);
     assert.equal(r.code, 0, r.out);
     assert.equal((await api('GET', '/auth/me', undefined, s.sm.token)).status, 401);
-    assert.equal((await api('POST', '/auth/login', { email: s.sm.user.email, password: 'Password123!' })).status, 403);
+    assert.ok((await User.findById(s.sm.user.id))!.deactivatedAt);
   });
 
   test('delete-user: does nothing without --yes; with confirmation the user and their tasks are deleted', async () => {
@@ -1433,13 +1301,13 @@ describe('Submissions shared with the group: who sees what', () => {
   const approve = (taskId: string, menteeId: string) => api('POST', `/tasks/${taskId}/review`, { menteeId, decision: 'approve' }, s.sh.token);
 
   test('setup: a mentor, 4 mentees, a mentee from another group', async () => {
-    s.sh = (await register('Mentor Sh', 'mentor', await createInvite('Mentor Sh'))).body;
+    s.sh = await mentorUser('Mentor Sh');
     for (const key of ['sha', 'shb', 'shc', 'shd'] as const) {
-      s[key] = (await register(`Mentee ${key.toUpperCase()}q`, 'mentee', s.sh.user.inviteCode)).body;
+      s[key] = await menteeOf(`Mentee ${key.toUpperCase()}q`, s.sh);
       await api('POST', `/mentor/mentees/${s[key].user.id}/approve`, undefined, s.sh.token);
     }
-    s.sho = (await register('Mentor Sho', 'mentor', await createInvite('Mentor Sho'))).body;
-    s.shx = (await register('Mentee Shxq', 'mentee', s.sho.user.inviteCode)).body;
+    s.sho = await mentorUser('Mentor Sho');
+    s.shx = await menteeOf('Mentee Shxq', s.sho);
     await api('POST', `/mentor/mentees/${s.shx.user.id}/approve`, undefined, s.sho.token);
 
     const t = await api('POST', '/tasks', { title: 'Esse', type: 'group', deadline: inHours(30) }, s.sh.token);
@@ -1605,12 +1473,16 @@ describe('reset-all script (in a separate process, on the test database, last)',
   });
 
   test('with the right name it empties all collections, indexes remain', async () => {
+    // Left over from an older version: emptied like the rest
+    const old = mongoose.connection.db!.collection('mentorinvites');
+    await old.insertOne({ label: 'Old invite' });
     const r = await runReset(['--confirm', 'nijatask_test']);
     assert.equal(r.code, 0, r.out);
-    for (const model of [User, Task, TaskProgress, Notification, MentorInvite]) {
+    for (const model of [User, Task, TaskProgress, Notification]) {
       assert.equal(await model.countDocuments(), 0, model.modelName);
     }
+    assert.equal(await old.countDocuments(), 0);
     const idx = await User.collection.indexes();
-    assert.ok(idx.some((i) => i.key.email === 1 && i.unique), 'the email unique index must remain');
+    assert.ok(idx.some((i) => i.key.googleId === 1 && i.unique), 'the Google account unique index must remain');
   });
 });

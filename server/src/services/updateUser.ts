@@ -7,7 +7,7 @@ export interface UserChange {
   to: string;
 }
 
-/** Validates and changes the name and/or email using the registration rules. With apply=false it only returns the changes. */
+/** Validates and changes the name and/or email using the sign-up rules. With apply=false it only returns the changes. */
 export const updateUser = async (
   email: string,
   next: { fullName?: string; email?: string },

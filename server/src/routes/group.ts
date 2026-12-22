@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { protect, requirePasswordChanged, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
 import { forbidDemo } from '../middleware/demo';
 import { approvedMentorId } from '../models/User';
 import { closeGroup, createGroup, findMentorByCode, leaveGroup } from '../services/groups';
@@ -8,7 +8,7 @@ import { publicUser } from '../utils/serializers';
 
 const router = Router();
 
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 // A solo user creates a group and becomes its mentor
 router.post('/', forbidDemo, async (req: AuthRequest, res) => {

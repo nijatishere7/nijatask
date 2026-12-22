@@ -1,12 +1,9 @@
 export const PATHS = {
   login: '/login',
-  register: '/register',
-  resetPassword: '/reset-password',
   home: '/',
   group: '/group',
   join: '/join/:code',
   profile: '/profile',
-  forcePassword: '/change-password',
   privacy: '/privacy',
   guide: '/guide',
 } as const;

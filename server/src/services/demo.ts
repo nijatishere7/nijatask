@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import User, { type Role } from '../models/User';
 import Task, { type ITask } from '../models/Task';
@@ -33,10 +31,8 @@ export const seedDemo = async (): Promise<void> => {
   const ago = (ms: number) => new Date(now - ms);
   const ahead = (ms: number) => new Date(now + ms);
 
-  // Nobody can sign in with a password: the hash is of random bytes that are never stored or shown
-  const randomHash = async () => bcrypt.hash(randomBytes(32).toString('hex'), 12);
-  const mkUser = async (fullName: string, email: string, role: Role, extra: Record<string, unknown> = {}) =>
-    User.create({ fullName, email, role, passwordHash: await randomHash(), mustChangePassword: false, isDemo: true, ...extra });
+  const mkUser = (fullName: string, email: string, role: Role, extra: Record<string, unknown> = {}) =>
+    User.create({ fullName, email, role, isDemo: true, ...extra });
 
   const mentor = await mkUser('Alex Morgan', DEMO_EMAILS.mentor, 'mentor', { inviteCode: await generateUniqueInviteCode() });
   const link = { mentorId: mentor._id, mentorLinkStatus: 'approved' };

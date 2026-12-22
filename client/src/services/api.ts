@@ -27,7 +27,7 @@ api.interceptors.response.use(
     return res;
   },
   (error) => {
-    const isAuthCall = /\/auth\/(login|register)$/.test(error?.config?.url ?? '');
+    const isAuthCall = /\/auth\/google$/.test(error?.config?.url ?? '');
     if (error?.response?.status === 401 && !isAuthCall) {
       localStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));

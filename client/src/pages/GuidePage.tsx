@@ -11,7 +11,6 @@ const SECTIONS = [
   { id: 'mentor', title: 'For mentors' },
   { id: 'examples', title: 'Shared examples' },
   { id: 'files', title: 'Files' },
-  { id: 'password', title: 'Password' },
 ] as const;
 
 const title = (id: (typeof SECTIONS)[number]['id']) => SECTIONS.find((s) => s.id === id)!.title;
@@ -60,7 +59,7 @@ export function GuidePage() {
 
       <DocSection id="mentee" title={title('mentee')}>
         <ul className={docListClass}>
-          <li><b>Registration:</b> register with your mentor's group code (GRP-...). Tasks appear after your mentor approves your request.</li>
+          <li><b>Joining:</b> sign in with Google, then join with your mentor's group code (GRP-...) on the My group page. Tasks appear after your mentor approves your request.</li>
           <li><b>Status:</b> when you start work, choose "In progress" on the "To do | In progress" switch on the card. If you change your mind, you can switch back. "In review" and "Approved" change by themselves with your submission and the mentor's decision.</li>
           <li><b>Submission:</b> press "Submit" on the task, write a link to your work or a short description, and attach files if needed.</li>
           <li><b>Review:</b> the mentor approves the work or requests changes. If changes are requested, read the feedback and resubmit.</li>
@@ -72,7 +71,7 @@ export function GuidePage() {
       <DocSection id="mentor" title={title('mentor')}>
         <ul className={docListClass}>
           <li><b>Group code:</b> it is on the My group page. Mentees join with this code and you approve their requests. The "New code" button makes the old code invalid.</li>
-          <li><b>Mentees:</b> on the My group page, pressing a mentee's card opens only their tasks. The "⋯" menu on the card has the password reset code and removing from the group.</li>
+          <li><b>Mentees:</b> on the My group page, pressing a mentee's card opens only their tasks. The "⋯" menu on the card removes the mentee from the group.</li>
           <li><b>Review:</b> press "Awaiting review" on the Tasks page: only the unreviewed work remains, oldest submission first. Feedback is required when you request changes.</li>
           <li><b>Task types:</b> group (for the whole group or chosen mentees), private (for one mentee), personal (for yourself only).</li>
           <li>Completed tasks more than 14 days past their deadline move to the Archive below the list.</li>
@@ -97,14 +96,6 @@ export function GuidePage() {
           <li><b>Video</b> (mp4, webm, mov): up to 50 MB</li>
         </ul>
         <p>For larger files, upload them to Google Drive or a similar service and put the link in the submission note.</p>
-      </DocSection>
-
-      <DocSection id="password" title={title('password')}>
-        <ul className={docListClass}>
-          <li><b>Mentees:</b> if you forgot your password, ask your mentor for a reset code (RST-...) and set a new password with the "<Link to={PATHS.resetPassword} className={linkClass}>Forgot your password?</Link>" link on the sign-in page. The code works once and for 1 hour.</li>
-          <li><b>Mentors:</b> if you forgot your password, contact your coordinator.</li>
-          <li>You can change your password on the Profile page. Changing it signs out sessions on other devices.</li>
-        </ul>
       </DocSection>
 
       <p className="text-muted">

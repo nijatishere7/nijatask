@@ -14,8 +14,7 @@ export interface User {
   mentorName: string | null;
   /** Mentor only: the code mentees use to join */
   inviteCode: string | null;
-  mustChangePassword: boolean;
-  /** Shared demo account: password and group code actions are disabled */
+  /** Shared demo account: group code and similar actions are disabled */
   isDemo: boolean;
 }
 
@@ -180,7 +179,6 @@ export type NotificationType =
   | 'join_rejected'
   | 'removed_from_group'
   | 'comment'
-  | 'password_reset'
   | 'group_closed';
 
 export interface AppNotification {

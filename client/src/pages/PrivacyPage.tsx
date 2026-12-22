@@ -1,7 +1,7 @@
 import { DocLayout, DocSection, docListClass } from '../components/DocLayout';
 import { linkClass } from '../components/ui';
 
-const UPDATED = '21 December 2026';
+const UPDATED = '22 December 2026';
 const REPO_URL = 'https://github.com/nijatishere7/nijatask';
 
 export function PrivacyPage() {
@@ -22,7 +22,7 @@ export function PrivacyPage() {
 
       <DocSection title="What we store">
         <ul className={docListClass}>
-          <li><b>Account:</b> full name, email, role (mentor or mentee), and which mentor's group you are in. The password is not stored in plain text, only an irreversible hash.</li>
+          <li><b>Account:</b> full name, email, your Google account ID, role (mentor or mentee), and which mentor's group you are in. You sign in with Google; no password is stored.</li>
           <li><b>Work:</b> tasks and deadlines, submission notes, mentor feedback, comments and the files you upload.</li>
           <li><b>Sharing choice:</b> whether you shared your submission with the group.</li>
           <li><b>Comment view time:</b> when you last opened the comments on each task. It is used only to show the number of new comments.</li>
@@ -83,7 +83,7 @@ export function PrivacyPage() {
       <DocSection title="Security">
         <p>
           All connections are encrypted with HTTPS. Files are opened only for users who are allowed to see them, through
-          short-lived links. A password reset is only possible with a one-time code given by the mentor.
+          short-lived links.
         </p>
       </DocSection>
     </DocLayout>

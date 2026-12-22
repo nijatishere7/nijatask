@@ -95,7 +95,6 @@ describe('demo mode', () => {
     assert.equal(e.user.role, 'mentee');
     assert.equal(e.user.email, 'demo.mentee@example.com');
     assert.equal(e.user.mentorLinkStatus, 'approved');
-    assert.equal(e.user.mustChangePassword, false);
   });
 
   test('an invalid role is rejected with 400', async () => {
@@ -103,12 +102,16 @@ describe('demo mode', () => {
     assert.equal((await api('POST', '/auth/demo', {})).status, 400);
   });
 
-  test('a demo email cannot be used with a password (hash is random)', async () => {
-    const r = await api('POST', '/auth/login', { email: 'demo.mentor@example.com', password: 'Password123!' });
-    assert.equal(r.status, 401);
+  test('demo users have no password fields, and a reset removes old ones', async () => {
+    const withOldFields = () => User.collection.countDocuments({ $or: [{ passwordHash: { $exists: true } }, { mustChangePassword: { $exists: true } }] });
+    assert.equal(await withOldFields(), 0);
+    // A demo account seeded by an older version
+    await User.collection.updateOne({ email: DEMO_EMAILS.mentor }, { $set: { passwordHash: 'old-hash', mustChangePassword: false } });
+    await resetDemo();
+    assert.equal(await withOldFields(), 0);
   });
 
-  test('all seeded demo users are flagged, registered users are not', async () => {
+  test('all seeded demo users are flagged, and there are no others', async () => {
     assert.equal(await User.countDocuments({ isDemo: true }), 5);
     assert.equal(await User.countDocuments({ isDemo: { $ne: true } }), 0);
   });
@@ -119,9 +122,7 @@ describe('demo mode', () => {
     const menteeId = mentees.body.approved[0].id;
     const blocked = [
       await api('POST', '/mentor/invite-code/rotate', undefined, m.token),
-      await api('POST', `/mentor/mentees/${menteeId}/reset-code`, undefined, m.token),
       await api('DELETE', `/mentor/mentees/${menteeId}`, undefined, m.token),
-      await api('POST', '/auth/change-password', { currentPassword: 'x', newPassword: 'NewPassword123!' }, m.token),
     ];
     for (const r of blocked) {
       assert.equal(r.status, 403);
@@ -133,11 +134,8 @@ describe('demo mode', () => {
     assert.equal((await api('GET', '/auth/me', undefined, m.token)).status, 200);
   });
 
-  test('mentee: change-password and join-mentor are blocked', async () => {
+  test('mentee: join-mentor is blocked', async () => {
     const e = await demoLogin('mentee');
-    const a = await api('POST', '/auth/change-password', { currentPassword: 'x', newPassword: 'NewPassword123!' }, e.token);
-    assert.equal(a.status, 403);
-    assert.equal(a.body.code, 'DEMO_READ_ONLY');
     const m = await demoLogin('mentor');
     const b = await api('POST', '/auth/join-mentor', { code: m.user.inviteCode }, e.token);
     assert.equal(b.status, 403);
@@ -145,23 +143,9 @@ describe('demo mode', () => {
     assert.equal((await api('GET', '/auth/me', undefined, e.token)).body.mentorLinkStatus, 'approved');
   });
 
-  test('a real person cannot register into the demo group', async () => {
-    const m = await demoLogin('mentor');
-    const r = await api('POST', '/auth/register', {
-      fullName: 'Real Person',
-      email: 'real.person@example.com',
-      password: 'Password123!',
-      role: 'mentee',
-      code: m.user.inviteCode,
-    });
-    assert.equal(r.status, 400, JSON.stringify(r.body));
-    assert.equal(r.body.message, "This is the demo group and can't be joined.");
-    assert.equal(await User.countDocuments({ email: 'real.person@example.com' }), 0);
-  });
-
   test('a real mentee cannot switch to the demo group', async () => {
     const m = await demoLogin('mentor');
-    const user = await User.create({ fullName: 'Real Mentee', email: 'real.mentee@example.com', passwordHash: 'unused', role: 'mentee' });
+    const user = await User.create({ fullName: 'Real Mentee', email: 'real.mentee@example.com', role: 'mentee' });
     const r = await api('POST', '/auth/join-mentor', { code: m.user.inviteCode }, signToken(user));
     assert.equal(r.status, 400, JSON.stringify(r.body));
     assert.equal(r.body.message, "This is the demo group and can't be joined.");
@@ -250,7 +234,7 @@ describe('demo reset scope', () => {
   };
 
   const realUser = (email: string, role: 'mentor' | 'mentee', extra: Record<string, unknown> = {}) =>
-    User.create({ fullName: 'Real Person', email, passwordHash: 'unused', role, ...extra });
+    User.create({ fullName: 'Real Person', email, role, ...extra });
 
   const attachment = (publicId: string, uploadedBy: unknown) => ({
     publicId,

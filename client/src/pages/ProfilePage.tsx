@@ -1,6 +1,4 @@
 import { useCurrentUser } from '../context/AuthContext';
-import { useFeedback } from '../context/FeedbackContext';
-import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { Link } from 'react-router-dom';
 import { PATHS } from '../routes/paths';
 import { BookOpen, ChevronRight, ShieldCheck, type LucideIcon } from 'lucide-react';
@@ -10,7 +8,6 @@ import { PushSettings } from '../features/notifications/PushSettings';
 
 export function ProfilePage() {
   const user = useCurrentUser();
-  const { success } = useFeedback();
   const inMentorsGroup = user.mentorLinkStatus === 'approved';
 
   return (
@@ -31,16 +28,6 @@ export function ProfilePage() {
           <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the platform" />
         </ul>
       </section>
-
-      {user.isDemo ? (
-        <p className={`${hintClass} lg:col-span-2`}>Password changes are disabled for demo accounts.</p>
-      ) : (
-        <section className={`p-5 sm:p-6 ${panelClass}`}>
-          <h2 className="text-lg font-semibold">Change your password</h2>
-          <p className={`${hintClass} mt-1 mb-4`}>Changing your password signs out sessions on other devices.</p>
-          <ChangePasswordForm onDone={() => success('Password changed')} />
-        </section>
-      )}
 
       {user.isDemo ? (
         <p className={`${hintClass} lg:col-span-2`}>Push notifications are disabled for demo accounts.</p>

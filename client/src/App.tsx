@@ -1,9 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
 import { PATHS } from './routes/paths';
-import { GuestOnly, RequireAuth, RequirePasswordChange } from './routes/guards';
-import { LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages';
-import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
+import { GuestOnly, RequireAuth, ToSignIn } from './routes/guards';
+import { LoginPage } from './pages/AuthPages';
 import { TasksPage } from './pages/TasksPage';
 import { GroupPage } from './pages/GroupPage';
 import { JoinPage } from './pages/JoinPage';
@@ -20,13 +19,12 @@ export default function App() {
 
       <Route element={<GuestOnly />}>
         <Route path={PATHS.login} element={<LoginPage />} />
-        <Route path={PATHS.register} element={<RegisterPage />} />
-        <Route path={PATHS.resetPassword} element={<ResetPasswordPage />} />
       </Route>
 
-      <Route element={<RequirePasswordChange />}>
-        <Route path={PATHS.forcePassword} element={<ForcePasswordChangePage />} />
-      </Route>
+      {/* Pages of the old password sign-in: links and bookmarks to them must keep working */}
+      <Route path="/register" element={<ToSignIn />} />
+      <Route path="/reset-password" element={<ToSignIn />} />
+      <Route path="/change-password" element={<Navigate to={PATHS.home} replace />} />
 
       <Route element={<RequireAuth />}>
         <Route path={PATHS.join} element={<JoinPage />} />

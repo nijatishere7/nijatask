@@ -16,7 +16,6 @@ const user = (role: User['role']): User => ({
   mentorLinkStatus: role === 'mentee' ? 'approved' : null,
   mentorName: null,
   inviteCode: null,
-  mustChangePassword: false,
   isDemo: false,
 });
 const mentor = user('mentor');

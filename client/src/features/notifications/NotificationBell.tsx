@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
-  KeyRound,
   MessageSquare,
   RotateCcw,
   Send,
@@ -44,7 +43,6 @@ const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
   join_rejected: { Icon: UserX, tone: GREY },
   removed_from_group: { Icon: UserMinus, tone: GREY },
   comment: { Icon: MessageSquare, tone: GREEN },
-  password_reset: { Icon: KeyRound, tone: AMBER },
   group_closed: { Icon: UserMinus, tone: GREY },
 };
 /**

@@ -7,14 +7,15 @@ import type { Types } from 'mongoose';
  * Adapts data left over from older versions to the current schema. Every step is harmless if it runs again.
  */
 export const runMigrations = async (): Promise<void> => {
-  // 0) Email used to be unique for every account; Google accounts can share one. No collection yet = nothing to drop.
+  // 0) Email used to be unique, for every account or for password accounts only; accounts can share one now. No collection yet = nothing to drop.
   const indexes = await User.collection.indexes().catch((err: { codeName?: string }) => {
     if (err.codeName === 'NamespaceNotFound') return [];
     throw err;
   });
-  if (indexes.some((i) => i.name === 'email_1' && i.unique)) {
-    await User.collection.dropIndex('email_1');
-    console.log('[migration] the unique email index was dropped');
+  for (const { name, unique } of indexes) {
+    if (!unique || (name !== 'email_1' && name !== 'email_password_unique')) continue;
+    await User.collection.dropIndex(name);
+    console.log(`[migration] the unique email index ${name} was dropped`);
   }
   // Built before requests are served: the unique indexes are what stops two accounts being made at once
   await User.createIndexes();
