@@ -47,7 +47,7 @@ export const deleteAccount = async (user: UserDoc): Promise<void> => {
   // First, so that other devices stop writing
   await endSessions(user._id);
   // Does nothing for someone without a group
-  await closeGroup(user);
+  await closeGroup(user, { deletingAccount: true });
   // Files after the database: a storage error must not stop the deletion
   await releaseFiles(await removeData(user._id));
   await deleteUserFiles(user._id);

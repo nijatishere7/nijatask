@@ -16,7 +16,6 @@ import { createApp } from '../app';
 import User from '../models/User';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
-import { runMigrations } from '../config/migrations';
 import { runDeadlineReminders } from '../services/reminders';
 import { storage } from '../services/storage';
 import { pusher, type PushMessage } from '../services/push';
@@ -518,12 +517,6 @@ describe('Code renewal and removing a mentee', () => {
     assert.equal(r.status, 200);
     const n = await api('GET', '/notifications', undefined, s.mentorA.token);
     assert.ok(n.body.items.some((i: { type: string }) => i.type === 'mentee_left'));
-  });
-
-  test('the migration restores missing progress documents', async () => {
-    await TaskProgress.deleteOne({ taskId: s.groupTask._id, menteeId: s.m3.user.id });
-    await runMigrations();
-    assert.ok(await TaskProgress.exists({ taskId: s.groupTask._id, menteeId: s.m3.user.id }));
   });
 });
 

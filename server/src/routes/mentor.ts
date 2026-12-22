@@ -7,6 +7,7 @@ import { generateUniqueInviteCode } from '../utils/codes';
 import { ensureProgressForNewMentee } from '../services/progress';
 import { notify } from '../services/notifications';
 import { forbidDemo } from '../middleware/demo';
+import { LIMITS } from '../config/limits';
 
 const router = Router();
 
@@ -51,6 +52,10 @@ const findMyMentee = async (mentorId: Types.ObjectId, menteeId: string, statuses
 router.post('/mentees/:id/approve', async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
   const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['pending']);
+  // shortcut: two approvals at once can pass the limit by a few, which is harmless
+  if ((await User.countDocuments({ role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'approved' })) >= LIMITS.menteesPerGroup) {
+    throw new HttpError(400, `A group can have at most ${LIMITS.menteesPerGroup} mentees.`);
+  }
   // The pending link is in the filter: if the group was closed or the mentee left meanwhile, nothing is written
   const approved = await User.findOneAndUpdate(
     { _id: mentee._id, role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'pending' },

@@ -273,6 +273,12 @@ describe('deleting an account', () => {
       const me = await api('GET', '/auth/me', undefined, who.token);
       assert.equal(me.body.mentorId, null);
       assert.equal(me.body.mentorLinkStatus, 'none');
+      // They still learn why the group is gone, from a notice that does not name the deleted account
+      const told = await Notification.find({ userId: who.user._id, type: 'group_closed' });
+      assert.deepEqual(
+        told.map((n) => [n.text, n.actorId]),
+        [['Your mentor closed the group. Your personal tasks are still here', null]]
+      );
     }
   });
 

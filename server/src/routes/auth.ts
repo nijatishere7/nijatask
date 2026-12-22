@@ -13,6 +13,8 @@ import { DEMO_EMAILS } from '../services/demo';
 import { confirmJoin, findMentorByCode, INVALID_CODE } from '../services/groups';
 import { deleteAccount, endSessions } from '../services/accounts';
 import PushSubscription from '../models/PushSubscription';
+import { LIMITS } from '../config/limits';
+import { databaseFull } from '../services/capacity';
 
 const router = Router();
 
@@ -63,6 +65,7 @@ const findOrCreateGoogleUser = async (sub: string, email: string, name: string) 
   const existing = await User.findOne({ googleId: sub });
   if (existing) return { user: existing, created: false };
   if (!env.signupOpen) throw new HttpError(403, 'Sign-ups are closed at the moment.', 'SIGNUP_CLOSED');
+  if (await databaseFull()) throw new HttpError(503, 'Sign-ups are paused for now. Please try again later.');
 
   const fullName = cutName(name.trim()) || cutName(email.split('@')[0]);
   try {
@@ -143,6 +146,10 @@ router.post('/join-mentor', protect, forbidDemo, async (req: AuthRequest, res) =
 
   if (user.mentorId?.equals(mentor._id) && user.mentorLinkStatus !== 'none') {
     throw new HttpError(400, 'You have already joined this mentor or your request is pending');
+  }
+
+  if ((await User.countDocuments({ role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'pending' })) >= LIMITS.pendingPerGroup) {
+    throw new HttpError(400, 'This group has too many pending requests. Try again later.');
   }
 
   const oldMentorId = user.mentorLinkStatus !== 'none' ? user.mentorId : null;

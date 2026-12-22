@@ -45,8 +45,9 @@ export const createGroup = async (user: UserDoc): Promise<UserDoc> => {
 /**
  * The mentor becomes a solo user again. Group and private tasks are deleted; personal tasks are never touched.
  * Every step can be repeated, so after an interruption closing again finishes the job.
+ * `deletingAccount`: the notice must not name the mentor, or it would be removed with everything else naming them.
  */
-export const closeGroup = async (mentor: UserDoc): Promise<UserDoc> => {
+export const closeGroup = async (mentor: UserDoc, { deletingAccount = false } = {}): Promise<UserDoc> => {
   // The code goes first: from here on nobody can join (see confirmJoin)
   await User.updateOne({ _id: mentor._id, role: 'mentor' }, { $unset: { inviteCode: 1 } });
 
@@ -69,7 +70,10 @@ export const closeGroup = async (mentor: UserDoc): Promise<UserDoc> => {
   await User.updateOne({ _id: mentor._id, role: 'mentor', inviteCode: { $exists: false } }, { $set: { role: 'mentee', ...SOLO } });
   // After the database: a storage error must not stop the close
   await releaseFiles(files);
-  await notify(unlinked, 'group_closed', `${mentor.fullName} closed the group. Your personal tasks are still here`, null, { actorId: mentor._id });
+  const who = deletingAccount ? 'Your mentor' : mentor.fullName;
+  await notify(unlinked, 'group_closed', `${who} closed the group. Your personal tasks are still here`, null, {
+    actorId: deletingAccount ? undefined : mentor._id,
+  });
   return (await User.findById(mentor._id))!;
 };
 

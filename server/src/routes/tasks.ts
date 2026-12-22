@@ -11,6 +11,7 @@ import { ensureProgressRows, menteesProgress, serializeProgress } from '../servi
 import { notify, quote } from '../services/notifications';
 import { attachmentListSchema, releaseFiles, removedFrom, resolveAttachments, serializeAttachments } from '../services/attachments';
 import type { IAttachment } from '../models/Attachment';
+import { LIMITS } from '../config/limits';
 
 const router = Router();
 
@@ -206,11 +207,17 @@ router.post('/', async (req: AuthRequest, res) => {
     }
   }
 
+  // Archived tasks count too. A series that would pass the limit is refused as a whole.
+  // shortcut: two requests at once can pass it by a few, which is harmless
+  const count = data.repeatWeeks ?? 1;
+  if ((await Task.countDocuments({ creatorId: user._id })) + count > LIMITS.tasksPerUser) {
+    throw new HttpError(400, `You can have at most ${LIMITS.tasksPerUser} tasks. Delete some to add more.`);
+  }
+
   // Files are verified once, all copies of a series share the same files
   const attachments = await resolveAttachments(user, data.attachments ?? []);
 
   // Weekly series: the same task N times, each one week later; a sequence number is added to the title
-  const count = data.repeatWeeks ?? 1;
   const created: TaskDoc[] = [];
   for (let i = 0; i < count; i++) {
     const title = count > 1 ? `${data.title.slice(0, 190)} (${i + 1}/${count})` : data.title;
@@ -223,6 +230,17 @@ router.post('/', async (req: AuthRequest, res) => {
   const first = created[0];
   const label = count > 1 ? `${quote(data.title)} (${count}-week series)` : quote(first.title);
   await notify(recipients as string[], 'task_assigned', notice(label), first._id, { title: pushTitle, body: label, actorId: user._id });
+
+  // The group may have been closed while the tasks were being made. Closing removes the code before it looks
+  // for tasks, so whatever it missed is found here: left alone, it would return with the mentor's next group.
+  if (data.type !== 'personal' && !(await User.exists({ _id: user._id, role: 'mentor', inviteCode: { $exists: true } }))) {
+    const taskIds = created.map((t) => t._id);
+    await TaskProgress.deleteMany({ taskId: { $in: taskIds } });
+    await Notification.deleteMany({ taskId: { $in: taskIds } });
+    await Task.deleteMany({ _id: { $in: taskIds } });
+    await releaseFiles(attachments);
+    throw new HttpError(400, 'You do not have a group');
+  }
 
   res.status(201).json(count > 1 ? created.map(taskJson) : taskJson(first));
 });
@@ -256,7 +274,7 @@ router.get('/', async (req: AuthRequest, res) => {
     const progress = await TaskProgress.find({
       taskId: { $in: tasks.filter((t) => t.type !== 'personal').map((t) => t._id) },
       menteeId: user._id,
-    });
+    }).lean();
     const byTask = new Map(progress.map((p) => [p.taskId.toString(), p]));
 
     send(
@@ -276,7 +294,8 @@ router.get('/', async (req: AuthRequest, res) => {
 
   const mentees = await findApprovedMentees(user._id);
   const mentorTaskIds = tasks.filter((t) => t.type !== 'personal').map((t) => t._id);
-  const progress = await TaskProgress.find({ taskId: { $in: mentorTaskIds } });
+  // lean: a large group has tens of thousands of rows, and they are only read
+  const progress = await TaskProgress.find({ taskId: { $in: mentorTaskIds } }).lean();
   const key = (taskId: unknown, menteeId: unknown) => `${String(taskId)}_${String(menteeId)}`;
   const byKey = new Map(progress.map((p) => [key(p.taskId, p.menteeId), p]));
 
