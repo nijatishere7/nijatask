@@ -50,6 +50,8 @@ export const createApp = () => {
   app.set('trust proxy', env.trustProxy);
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigins, exposedHeaders: ['X-Archived-Count', RENEWED_TOKEN_HEADER] }));
+  // The signature of this one covers the exact bytes, so its body stays a Buffer (express.json skips a body already read)
+  app.post('/api/internal/cloudinary', express.raw({ type: () => true, limit: '50kb' }));
   app.use(express.json({ limit: '50kb' }));
 
   // Brute-force protection: only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
@@ -60,6 +62,9 @@ export const createApp = () => {
   // Successful sign-ins are not counted above: a separate, wider limit stops mass account creation from one address
   app.use('/api/auth/google', limiter(60, 'Too many sign-ins from this network. Try again in 15 minutes.'));
   app.use('/api', limiter(600, 'Too many requests. Try again in a little while.', { keyGenerator: apiLimitKey }));
+  // Per address, whoever is signed in: one address cannot collect allowances with many accounts. It comes second, so requests
+  // refused above do not use it up for a whole school, and it sends no headers, so they keep describing the limit above.
+  app.use('/api', limiter(6000, 'Too many requests from this network. Try again in a little while.', { standardHeaders: false }));
 
   // Monitoring (UptimeRobot, Render health check): the database connection is checked too, 503 if it is down
   app.get('/api/health', (_req, res) => {

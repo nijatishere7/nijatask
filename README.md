@@ -33,7 +33,7 @@ There is no admin panel. People sign in with Google (or try the demo), and group
 - Shared examples from other mentees, when a mentor allows sharing
 
 **Files and notifications**
-- Direct browser-to-Cloudinary uploads (up to 5 files; 10 MB for images and documents, 50 MB for video), short-lived signed links, cleanup of orphaned files
+- Direct browser-to-Cloudinary uploads (up to 5 files; 10 MB for images and documents, 20 MB for video, 50 MB per user), short-lived signed links, cleanup of orphaned files
 - In-app notifications and Web Push (including iPhone, iOS 16.4+, on the installed app), plus 24-hour deadline reminders
 - Installable PWA with an offline app shell
 

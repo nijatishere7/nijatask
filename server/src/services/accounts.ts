@@ -4,6 +4,7 @@ import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import Notification from '../models/Notification';
 import PushSubscription from '../models/PushSubscription';
+import Upload from '../models/Upload';
 import type { IAttachment } from '../models/Attachment';
 import { releaseFiles } from './attachments';
 import { deleteUserFiles } from './cleanup';
@@ -53,5 +54,7 @@ export const deleteAccount = async (user: UserDoc): Promise<void> => {
   await deleteUserFiles(user._id);
   // A request that was already running on another device may have written while the files were being deleted
   await releaseFiles(await removeData(user._id));
+  // Rows of uploads that never finished, or whose file could not be deleted: the daily cleanup finds such a file without its row
+  await Upload.deleteMany({ userId: user._id });
   await User.deleteOne({ _id: user._id });
 };

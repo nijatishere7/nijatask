@@ -113,7 +113,7 @@ before(async () => {
     enabled: true,
     url: () => '',
     list: async (prefix: string, kind: string) =>
-      kind === 'raw' ? [...files].filter((id) => id.startsWith(prefix)).map((publicId) => ({ publicId, createdAt: new Date() })) : [],
+      kind === 'raw' ? [...files].filter((id) => id.startsWith(prefix)).map((publicId) => ({ publicId, createdAt: new Date(), bytes: 1 })) : [],
     destroy: async (id: string) => void files.delete(id),
   });
   server = createApp().listen(0);

@@ -40,7 +40,7 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 | `npm run deactivate-user -- --email name@example.com [--undo]` | Blocks an account without deleting it |
 | `npm run delete-user -- --email name@example.com [--yes]` | Deletes a user, their tasks and their files; a mentor's group is closed first. Without `--yes` it only previews |
 | `npm run report [-- --out report.csv]` | Progress by group, optional CSV |
-| `npm run cleanup-files [-- --yes]` | Deletes old Cloudinary files not linked to anything |
+| `npm run cleanup-files [-- --yes]` | Deletes Cloudinary files that are not linked to anything (older than 24 hours) or too large, and corrects the space each user takes up; without `--yes` it only previews |
 | `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/NijaTask-backups/nijatask-backup-*.json.gz` (outside the project) |
 | `npm run restore -- --file <path> [--yes]` | Restores a backup; without `--yes` it only previews |
 | `npm run seed-demo [-- --confirm <db-name>]` | Replaces the demo accounts and their data with a fresh seed; real accounts are not touched (see Demo mode) |
@@ -67,7 +67,7 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 
 #### Rate limits and TRUST_PROXY
 
-The general API limit is 600 requests per 15 minutes. A signed-in request (a token with a valid signature that has not expired) is counted per user and address, so people behind one school or office address do not share it; everything else is counted per address. The stricter limits on sign-in, demo logins, group codes and browser error reports are always per address.
+The general API limit is 600 requests per 15 minutes. A signed-in request (a token with a valid signature that has not expired) is counted per user and address, so people behind one school or office address do not share it; everything else is counted per address. On top of that, one address gets 6000 requests per 15 minutes in all, however many accounts it uses. The stricter limits on sign-in, demo logins, group codes and browser error reports are always per address.
 
 `TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.
 
@@ -91,6 +91,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - If empty, file upload is hidden.
+- Limits (`server/src/config/limits.ts`): 10 MB for an image or document, 20 MB for a video, 50 MB of files and 20 uploads per hour for each user, no ZIP files.
+- Uploads pause for everybody (503) while 80% of the Cloudinary allowance is used. The server asks Cloudinary once an hour; if that fails, uploads stay open and the log has a `[capacity]` line.
+- Cloudinary cannot limit the size of a direct upload. It reports each upload to `POST https://<server>/api/internal/cloudinary` (signed with the API secret), and the server deletes a file that is too large. The address comes from `RENDER_EXTERNAL_URL`, which Render sets by itself; nothing has to be configured in Cloudinary. On a local machine there are no reports, and the daily cleanup does the job.
 
 ### Push: Web Push (optional)
 
@@ -99,16 +102,19 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 > **Note:** don't change the VAPID keys later, or every device must subscribe again.
 
-### Reminders: cron (required on free Render)
+### Daily and 10-minute jobs: cron (required)
 
 1. Set `CRON_SECRET` (32+ chars).
 2. On [cron-job.org](https://cron-job.org), add a job every 10 minutes:
    - `POST https://<server>/api/internal/reminders`
    - Header: `Authorization: Bearer <CRON_SECRET>`
    - It wakes the server and sends reminders.
-3. If file upload is on, add a second job **once a day**:
+3. Add a second job **once a day**. It is required, not optional:
    - `POST https://<server>/api/internal/cleanup-files` (same header)
-   - It deletes unlinked Cloudinary files older than 24 hours.
+   - It deletes Cloudinary files that are older than 24 hours and not linked to anything, or too large.
+   - It gives users back the space of cancelled uploads. Without it, a cancelled upload counts towards their 50 MB for ever.
+   - It removes what requests still running left behind after an account was deleted. This part also works without file upload.
+   - The answer is `{"ok":true,"deleted":0,"failed":0}`. If `failed` is above 0 on several days, look for `[cleanup]` in the Render logs.
 4. On a demo deployment, add a third job **once a day** (see Demo mode below):
    - `POST https://<server>/api/internal/reset-demo` (same header)
 
@@ -123,7 +129,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - Demo accounts are read-only for push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`).
 - Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) does the same. The reset still works when Cloudinary is not configured.
 - Demo mode can share a database with real accounts. The reset deletes only the demo accounts, the tasks they own, the related progress, notifications and push subscriptions, and files no longer used by anything else. A real account linked to the demo mentor is kept and unlinked.
-- With file upload on, keep the daily `cleanup-files` job (step 3 above): it removes any file a reset could not delete.
+- The daily `cleanup-files` job (step 3 above) removes any file a reset could not delete.
 
 ### Monitoring
 
@@ -139,7 +145,16 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 ### Backups
 
-- Atlas M0 has no automatic backups: run `npm run backup` weekly.
+- Atlas M0 has no automatic backups. Once a week, on your own computer (your IP must be allowed in Atlas and `server/.env` must hold the production `MONGO_URI`):
+
+  ```powershell
+  cd server; npm run backup
+  ```
+
+- The file goes to `NijaTask-backups` in your home folder, outside the project. Check that the printed counts look right, and keep the last few files.
+- **Never commit a backup.** The repository is public. With `--out`, choose a folder outside it (git ignores only `backups/`).
+- Uploaded files are not in the backup, only the references to them.
+- To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs.
 
 > **Note:** backup files are not encrypted and hold all user data (names, emails, tasks).
 > - Don't keep them in synced folders (OneDrive, Dropbox).

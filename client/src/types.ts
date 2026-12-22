@@ -90,6 +90,8 @@ export interface UploadConfig {
   enabled: boolean;
   maxFiles: number;
   limits: Record<FileKind, number>;
+  /** Space all files of one user can take up together */
+  bytesPerUser: number;
   /** extension -> kind */
   extensions: Record<string, FileKind>;
 }

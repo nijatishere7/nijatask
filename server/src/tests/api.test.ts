@@ -759,10 +759,11 @@ describe('Files: upload permission, task material, submission file', () => {
   before(() => {
     Object.assign(storage, {
       enabled: true,
+      usedShare: async () => 0,
       signUpload: (publicId: string, kind: string) => ({ uploadUrl: `https://upload.test/${kind}`, fields: { public_id: publicId, signature: 'sig' } }),
       inspect: async (publicId: string) => uploaded.get(publicId) ?? null,
       list: async (prefix: string, kind: string) =>
-        [...uploaded].filter(([id, f]) => id.startsWith(prefix) && f.kind === kind).map(([publicId, f]) => ({ publicId, createdAt: f.createdAt })),
+        [...uploaded].filter(([id, f]) => id.startsWith(prefix) && f.kind === kind).map(([publicId, f]) => ({ publicId, createdAt: f.createdAt, bytes: f.bytes })),
       url: (publicId: string, _k: string, _f: string, download = false) => `https://files.test/${publicId}${download ? '?dl=1' : ''}`,
       destroy: async (publicId: string) => {
         destroyed.push(publicId);
@@ -801,7 +802,7 @@ describe('Files: upload permission, task material, submission file', () => {
     assert.equal(fake.status, 400);
     const big = await api('POST', '/uploads/sign', { name: 'video.mp4', size: 80 * 1024 * 1024, mime: 'video/mp4' }, s.mf.token);
     assert.equal(big.status, 400);
-    assert.match(big.body.message, /50 MB/);
+    assert.match(big.body.message, /20 MB/);
     const ok = await api('POST', '/uploads/sign', { name: 'Plan.PDF', size: 2048, mime: 'application/pdf' }, s.mf.token);
     assert.equal(ok.status, 200);
     assert.equal(ok.body.kind, 'raw');
@@ -900,20 +901,6 @@ describe('Files: upload permission, task material, submission file', () => {
     assert.ok(!destroyed.includes(pdf.publicId));
     await api('DELETE', `/tasks/${r.body[1]._id}`, undefined, s.mf.token);
     assert.ok(destroyed.includes(pdf.publicId));
-  });
-
-  test('an unapproved mentee cannot get a signature; one user cannot get more than 100 signatures an hour', async () => {
-    const mentor = await mentorUser('Mentor Lim');
-    const pending = await menteeOf('Mentee Pending', mentor);
-    const sign = (token: string) => api('POST', '/uploads/sign', { name: 'a.pdf', size: 10, mime: 'application/pdf' }, token);
-    assert.equal((await sign(pending.token)).status, 403);
-
-    for (let i = 0; i < 100; i++) assert.equal((await sign(mentor.token)).status, 200);
-    const over = await sign(mentor.token);
-    assert.equal(over.status, 429);
-    assert.match(over.body.message, /in an hour/);
-    // The limit is per user: another mentor keeps getting signatures
-    assert.equal((await sign(s.mf.token)).status, 200);
   });
 
   test('the scheduler deletes unattached files older than 24 hours and leaves attached and fresh files alone', async () => {
@@ -1311,6 +1298,7 @@ describe('Submissions shared with the group: who sees what', () => {
   before(() => {
     Object.assign(storage, {
       enabled: true,
+      usedShare: async () => 0,
       signUpload: (publicId: string, kind: string) => ({ uploadUrl: `https://upload.test/${kind}`, fields: { public_id: publicId } }),
       inspect: async (publicId: string) => uploaded.get(publicId) ?? null,
       url: (publicId: string, _k: string, _f: string, download = false, ttlS = 7200) => `https://files.test/${publicId}?ttl=${ttlS}${download ? '&dl=1' : ''}`,

@@ -92,8 +92,9 @@ export function GuidePage() {
         <p>You can attach at most 5 files to a task or a submission.</p>
         <ul className={docListClass}>
           <li><b>Image</b> (jpg, png, webp): up to 10 MB</li>
-          <li><b>Document</b> (pdf, doc, docx, ppt, pptx, xls, xlsx, zip): up to 10 MB</li>
-          <li><b>Video</b> (mp4, webm, mov): up to 50 MB</li>
+          <li><b>Document</b> (pdf, doc, docx, ppt, pptx, xls, xlsx): up to 10 MB</li>
+          <li><b>Video</b> (mp4, webm, mov): up to 20 MB</li>
+          <li><b>In total:</b> all files you upload can take up to 50 MB together. Deleting a file, or the task it is on, frees its space.</li>
         </ul>
         <p>For larger files, upload them to Google Drive or a similar service and put the link in the submission note.</p>
       </DocSection>

@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import type { Types } from 'mongoose';
 import { z } from 'zod';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
+import Upload from '../models/Upload';
 import type { IAttachment } from '../models/Attachment';
+import { LIMITS } from '../config/limits';
 import { HttpError } from '../utils/http';
 import { demoReadOnly } from '../middleware/demo';
 import { storage, type FileKind } from './storage';
+import { claimSpace, destroyFile, quotaFull, storeRealSize } from './uploadQuota';
 
-/** Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html...) is rejected. */
+/**
+ * Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html, zip...) is rejected.
+ * Only new files are checked: a ZIP attached when it was still allowed stays and can be downloaded.
+ */
 const FILE_RULES: Record<string, { kind: FileKind; mimes: string[] }> = {
   jpg: { kind: 'image', mimes: ['image/jpeg'] },
   jpeg: { kind: 'image', mimes: ['image/jpeg'] },
@@ -23,12 +30,10 @@ const FILE_RULES: Record<string, { kind: FileKind; mimes: string[] }> = {
   pptx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'] },
   xls: { kind: 'raw', mimes: ['application/vnd.ms-excel'] },
   xlsx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] },
-  zip: { kind: 'raw', mimes: ['application/zip', 'application/x-zip-compressed'] },
 };
 
 const MB = 1024 * 1024;
-/** Cloudinary free plan: images and documents ≤10 MB; videos get 50 MB to protect the monthly limit */
-export const SIZE_LIMITS: Record<FileKind, number> = { image: 10 * MB, video: 50 * MB, raw: 10 * MB };
+export const SIZE_LIMITS: Record<FileKind, number> = { image: LIMITS.fileBytes, video: LIMITS.videoBytes, raw: LIMITS.fileBytes };
 export const MAX_FILES = 5;
 export const FOLDER = 'nijatask';
 
@@ -44,6 +49,7 @@ export const uploadConfig = () => ({
   enabled: storage.enabled,
   maxFiles: MAX_FILES,
   limits: SIZE_LIMITS,
+  bytesPerUser: LIMITS.fileBytesPerUser,
   extensions: Object.fromEntries(Object.entries(FILE_RULES).map(([ext, r]) => [ext, r.kind])),
 });
 
@@ -88,11 +94,11 @@ export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
 /**
  * Turns the list sent by the client into verified files.
- * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format).
+ * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format, the user's quota).
  * Demo accounts cannot add new files.
  */
 export const resolveAttachments = async (
-  user: { _id: unknown; isDemo?: boolean },
+  user: { _id: Types.ObjectId; isDemo?: boolean },
   refs: AttachmentRef[],
   existing: IAttachment[] = []
 ): Promise<IAttachment[]> => {
@@ -114,12 +120,21 @@ export const resolveAttachments = async (
     if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
       throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     }
+    // Signed for another kind: such a file has other limits than the ones it was let in with
+    if (await Upload.exists({ publicId: ref.publicId, kind: { $ne: kind } })) {
+      throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
+    }
     const info = await storage.inspect(ref.publicId, kind);
     if (!info) throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
     if (info.bytes > SIZE_LIMITS[kind] || (kind !== 'raw' && !FORMATS[kind].includes(info.format))) {
-      await storage.destroy(ref.publicId, kind).catch(() => {});
+      await releaseFiles([{ publicId: ref.publicId, kind }]);
       checkSize(ref.name, kind, info.bytes);
       throw new HttpError(400, `The format of "${ref.name}" is not accepted`);
+    }
+    // The notification with the real size may come later, or never
+    if (!(await claimSpace({ publicId: ref.publicId, userId: user._id, kind, bytes: info.bytes }))) {
+      await releaseFiles([{ publicId: ref.publicId, kind }]);
+      throw quotaFull();
     }
     result.push({
       publicId: ref.publicId,
@@ -127,7 +142,7 @@ export const resolveAttachments = async (
       name: cleanName(ref.name),
       size: info.bytes,
       format: kind === 'raw' ? ext : info.format,
-      uploadedBy: user._id as IAttachment['uploadedBy'],
+      uploadedBy: user._id,
       at: new Date(),
     });
   }
@@ -154,15 +169,32 @@ export const isFileUsed = async (publicId: string): Promise<boolean> =>
   );
 
 /** Deletes files from Cloudinary that no task/submission uses any more (series copies may share a file) */
-export const releaseFiles = async (list: IAttachment[]): Promise<void> => {
+export const releaseFiles = async (list: Pick<IAttachment, 'publicId' | 'kind'>[]): Promise<void> => {
   if (!storage.enabled) return;
   for (const a of list) {
     if (await isFileUsed(a.publicId)) continue;
-    // If deletion fails, the task operation does not stop; the file is left orphaned
-    await storage.destroy(a.publicId, a.kind).catch((err) => console.error('[storage] could not delete:', a.publicId, err));
+    // If deletion fails, the task operation does not stop; the file is left orphaned and keeps counting towards the quota
+    await destroyFile(a.publicId, a.kind).catch((err) => console.error('[storage] could not delete:', a.publicId, err));
   }
 };
 
 /** Files removed from the list */
 export const removedFrom = (before: IAttachment[], after: IAttachment[]) =>
   before.filter((a) => !after.some((b) => b.publicId === a.publicId));
+
+/**
+ * Cloudinary's report of a finished upload. The declared size is replaced by the real one, and the file is destroyed
+ * if it breaks a limit after all. Without a row nothing happens; an attached file is never destroyed. Safe to repeat.
+ */
+export const confirmUpload = async (file: { publicId: string; kind: FileKind; bytes: number }): Promise<void> => {
+  const { publicId, kind, bytes } = file;
+  if (!publicId.startsWith(`${FOLDER}/`)) return;
+  const row = await Upload.findOne({ publicId });
+  if (!row) return;
+  // Sent as another kind than signed for: it can never be attached
+  if (kind !== row.kind) return destroyFile(publicId, kind);
+
+  const fits = await storeRealSize({ publicId, userId: row.userId, bytes });
+  if ((fits && bytes <= SIZE_LIMITS[kind]) || (await isFileUsed(publicId))) return;
+  await destroyFile(publicId, kind);
+};

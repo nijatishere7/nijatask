@@ -33,6 +33,8 @@ export const env = {
     .filter(Boolean),
   // Number of reverse proxies in front of the server (docs/OPERATIONS.md, "Rate limits and TRUST_PROXY")
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // The server's own public address, set by Render: Cloudinary reports finished uploads to it. Null on a local machine.
+  publicUrl: process.env.RENDER_EXTERNAL_URL?.trim().replace(/\/+$/, '') || null,
   // File uploads (Cloudinary). If any of the three is missing, attachments are disabled and everything else works.
   cloudinary: cloudinaryConfig(),
   // Phone/browser notifications (Web Push). Disabled when the keys are missing; in-app notifications keep working.

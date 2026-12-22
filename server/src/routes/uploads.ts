@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
-import { approvedMentorId } from '../models/User';
+import { LIMITS } from '../config/limits';
 import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, parse } from '../utils/http';
 import { forbidDemo } from '../middleware/demo';
 import { storage } from '../services/storage';
+import { uploadsFull } from '../services/capacity';
+import { reserveSpace } from '../services/uploadQuota';
 import { checkSize, formatsFor, newPublicId, ruleFor, uploadConfig } from '../services/attachments';
 
 const router = Router();
@@ -22,11 +24,10 @@ router.get('/config', (_req, res) => {
   res.json(uploadConfig());
 });
 
-/** Upload signatures a user can get per hour: so the Cloudinary limit cannot be filled with files that never get attached */
-export const SIGN_LIMIT_PER_HOUR = 100;
+// Per user: so the Cloudinary limit cannot be filled with files that never get attached
 const signLimiter = rateLimit({
   windowMs: 3600_000,
-  limit: SIGN_LIMIT_PER_HOUR,
+  limit: LIMITS.uploadSignaturesPerHour,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   // shortcut: the counter lives in process memory, move to a shared store when running several server instances
@@ -35,19 +36,18 @@ const signLimiter = rateLimit({
 });
 
 // A signed upload permission for one file: the browser sends the file directly to Cloudinary.
-// The real size and format are checked again from Cloudinary when it is attached to a task/submission.
-router.post('/sign', forbidDemo, signLimiter, (req: AuthRequest, res) => {
+// Its size counts towards the user's space from here on. The real size is checked when Cloudinary reports the upload
+// (POST /internal/cloudinary) and, with the format, when the file is attached to a task/submission.
+router.post('/sign', forbidDemo, signLimiter, async (req: AuthRequest, res) => {
   const user = currentUser(req);
-  // Only a mentor or an approved mentee can attach files: a pending account must not burn the upload limit
-  if (user.role === 'mentee' && !approvedMentorId(user)) {
-    throw new HttpError(403, 'Your mentor must approve your join request before you can upload files');
-  }
   const { name, size, mime } = parse(signSchema, req.body);
   const { ext, kind } = ruleFor(name, mime);
   checkSize(name, kind, size);
   if (!storage.enabled) throw new HttpError(503, 'File uploads are not enabled yet');
+  if (await uploadsFull()) throw new HttpError(503, 'Uploads are paused for now. Please try again later.');
 
   const publicId = newPublicId(user._id, ext, kind);
+  await reserveSpace({ publicId, userId: user._id, kind, bytes: size });
   res.json({ publicId, kind, ...storage.signUpload(publicId, kind, formatsFor(kind)) });
 });
 

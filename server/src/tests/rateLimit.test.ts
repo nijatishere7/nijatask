@@ -73,4 +73,29 @@ describe('the key of the API limit', () => {
     assert.equal(await left(), 599);
     assert.equal(await left('invented'), 598);
   });
+
+  test('one address gets 6000 requests in all, however many accounts it uses', async (t) => {
+    const flags = env as { isTest: boolean };
+    flags.isTest = false;
+    const server = createApp().listen(0);
+    t.after(() => {
+      flags.isTest = true;
+      server.close();
+    });
+
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/health`;
+    const statuses = new Map<number, number>();
+    const send = async (user: number) => {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${tokens[user]}` } });
+      const body = await res.json();
+      statuses.set(res.status, (statuses.get(res.status) ?? 0) + 1);
+      return body;
+    };
+    const tokens = Array.from({ length: 11 }, (_, i) => sign(`user-${i}`));
+    for (let i = 0; i < 6000; i += 50) await Promise.all(Array.from({ length: 50 }, () => send(Math.floor(i / 600))));
+    // Without a database connection the health check answers 503: every request was let through
+    assert.deepEqual([...statuses], [[503, 6000]]);
+    assert.deepEqual(await send(10), { message: 'Too many requests from this network. Try again in a little while.' });
+    assert.equal(statuses.get(429), 1);
+  });
 });

@@ -1,5 +1,13 @@
-import { storage, type FileKind } from './storage';
-import { FOLDER, isFileUsed, userPrefix } from './attachments';
+import type { Types } from 'mongoose';
+import Notification from '../models/Notification';
+import PushSubscription from '../models/PushSubscription';
+import Task from '../models/Task';
+import TaskProgress from '../models/TaskProgress';
+import Upload from '../models/Upload';
+import User from '../models/User';
+import { storage, type FileKind, type StoredFile } from './storage';
+import { FOLDER, SIZE_LIMITS, isFileUsed, userPrefix } from './attachments';
+import { destroyFile } from './uploadQuota';
 
 /** Do not touch freshly uploaded files whose form has not been submitted yet */
 export const ORPHAN_GRACE_MS = 24 * 3600 * 1000;
@@ -10,24 +18,61 @@ export interface OrphanFile {
   kind: FileKind;
 }
 
-/** Files uploaded but never attached to a task or submission, older than 24 hours */
-export const findOrphanFiles = async (now = Date.now()): Promise<OrphanFile[]> => {
-  const cutoff = now - ORPHAN_GRACE_MS;
-  const orphans: OrphanFile[] = [];
+/** The files under a prefix, kind by kind. A kind that cannot be listed is logged and left out, the others go on. */
+const listByKind = async (prefix: string): Promise<{ kind: FileKind; files: StoredFile[] }[]> => {
+  const lists: { kind: FileKind; files: StoredFile[] }[] = [];
   for (const kind of KINDS) {
-    for (const f of await storage.list(`${FOLDER}/`, kind)) {
-      if (f.createdAt.getTime() > cutoff) continue;
-      if (!(await isFileUsed(f.publicId))) orphans.push({ publicId: f.publicId, kind });
+    try {
+      lists.push({ kind, files: await storage.list(prefix, kind) });
+    } catch (err) {
+      console.error('[cleanup] could not list:', kind, prefix, err);
     }
   }
-  return orphans;
+  return lists;
+};
+
+export interface FileProblems {
+  /**
+   * Files no task or submission uses that are older than 24 hours or break a size limit (Cloudinary cannot enforce one),
+   * and files sent as another kind than signed for
+   */
+  orphans: OrphanFile[];
+  /** Upload rows older than 24 hours without a file: the upload was cancelled or failed */
+  missing: string[];
+  /** Real sizes that differ from the row */
+  sizes: { publicId: string; bytes: number }[];
+  /** Kinds that could not be listed */
+  unlisted: number;
+}
+
+/** Compares the stored files with the Upload rows; changes nothing */
+export const findFileProblems = async (now = Date.now()): Promise<FileProblems> => {
+  const cutoff = now - ORPHAN_GRACE_MS;
+  const lists = await listByKind(`${FOLDER}/`);
+  const problems: FileProblems = { orphans: [], missing: [], sizes: [], unlisted: KINDS.length - lists.length };
+  // shortcut: all rows at once, fine while the free storage plan limits how many files there can be
+  const rows = new Map((await Upload.find().lean()).map((row) => [row.publicId, row]));
+
+  for (const { kind, files } of lists) {
+    const stored = new Set(files.map((f) => f.publicId));
+    for (const row of rows.values()) {
+      if (row.kind === kind && row.createdAt.getTime() <= cutoff && !stored.has(row.publicId)) problems.missing.push(row.publicId);
+    }
+    for (const { publicId, createdAt, bytes } of files) {
+      const row = rows.get(publicId);
+      const suspect = createdAt.getTime() <= cutoff || bytes > SIZE_LIMITS[kind];
+      if ((row && row.kind !== kind) || (suspect && !(await isFileUsed(publicId)))) problems.orphans.push({ publicId, kind });
+      else if (row && row.bytes !== bytes) problems.sizes.push({ publicId, bytes });
+    }
+  }
+  return problems;
 };
 
 /** Deletes the files; one failure does not stop the rest */
 export const deleteFiles = async (files: OrphanFile[]): Promise<{ deleted: number; failed: number }> => {
   let failed = 0;
   for (const f of files) {
-    await storage.destroy(f.publicId, f.kind).catch((err) => {
+    await destroyFile(f.publicId, f.kind).catch((err) => {
       failed++;
       console.error('[cleanup] could not delete:', f.publicId, err);
     });
@@ -35,18 +80,49 @@ export const deleteFiles = async (files: OrphanFile[]): Promise<{ deleted: numbe
   return { deleted: files.length - failed, failed };
 };
 
+/** Fixes what findFileProblems found */
+export const fixFileProblems = async ({ orphans, missing, sizes, unlisted }: FileProblems): Promise<{ deleted: number; failed: number }> => {
+  await Upload.deleteMany({ publicId: { $in: missing } });
+  for (const { publicId, bytes } of sizes) await Upload.updateOne({ publicId }, { $set: { bytes } });
+  const { deleted, failed } = await deleteFiles(orphans);
+  return { deleted, failed: failed + unlisted };
+};
+
 /** For account deletion: the user's unused files, however new (also the ones never attached). A storage error is only logged. */
 export const deleteUserFiles = async (userId: unknown): Promise<void> => {
   if (!storage.enabled) return;
-  try {
-    const unused: OrphanFile[] = [];
-    for (const kind of KINDS) {
-      for (const { publicId } of await storage.list(userPrefix(userId), kind)) {
-        if (!(await isFileUsed(publicId))) unused.push({ publicId, kind });
-      }
+  const unused: OrphanFile[] = [];
+  for (const { kind, files } of await listByKind(userPrefix(userId))) {
+    for (const { publicId } of files) {
+      if (!(await isFileUsed(publicId))) unused.push({ publicId, kind });
     }
-    await deleteFiles(unused);
-  } catch (err) {
-    console.error('[cleanup] could not delete the files of a deleted user:', String(userId), err);
   }
+  await deleteFiles(unused);
+};
+
+/**
+ * Removes what a request that was still running wrote after its user's account was deleted.
+ * Only personal tasks: a group task is not left behind (creating one checks the group again at the end).
+ * An error anywhere before the deletion stops it, and memberIds keep a bare ID on purpose (services/accounts.ts).
+ */
+export const removeLeftovers = async (): Promise<void> => {
+  // The documents are read before the users: an account always exists before what it owns, so a new user cannot look deleted
+  const owners = (
+    await Promise.all([
+      Task.distinct('creatorId', { type: 'personal' }),
+      TaskProgress.distinct('menteeId'),
+      Notification.distinct('userId'),
+      PushSubscription.distinct('userId'),
+    ])
+  ).flat() as Types.ObjectId[];
+  const existing = new Set((await User.find({ _id: { $in: owners } }).select('_id').lean()).map((u) => String(u._id)));
+  // Not one of them exists: the collection is empty because a backup is being restored
+  if (existing.size === 0) return;
+
+  const gone = owners.filter((id) => !existing.has(String(id)));
+  if (gone.length === 0) return;
+  await TaskProgress.deleteMany({ menteeId: { $in: gone } });
+  await Notification.deleteMany({ userId: { $in: gone } });
+  await PushSubscription.deleteMany({ userId: { $in: gone } });
+  await Task.deleteMany({ type: 'personal', creatorId: { $in: gone } });
 };
