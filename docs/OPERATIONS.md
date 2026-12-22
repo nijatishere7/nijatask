@@ -31,14 +31,14 @@ cd ..
 
 ## CLI scripts (`server/`)
 
-All scripts connect to the database in `.env`.
+All scripts connect to the database in `.env`. `update-user`, `deactivate-user` and `delete-user` also take `--id <userId>` instead of `--email` (two Google accounts can share an email).
 
 | Command | What it does |
 |---|---|
-| `npm run update-user -- --email name@example.com [--name "Jane Doe"] [--new-email new@example.com] [--yes]` | Fixes a name or email; without `--yes` it only previews |
+| `npm run update-user -- --email name@example.com --name "Jane Doe" [--yes]` | Fixes a name; without `--yes` it only previews. The email comes from Google |
 | `npm run transfer-mentees -- --from mentor1@example.com --to mentor2@example.com` | Moves mentees to another mentor (`--mentee` for one) |
 | `npm run deactivate-user -- --email name@example.com [--undo]` | Blocks an account without deleting it |
-| `npm run delete-user -- --email name@example.com --yes` | Deletes a user, their tasks and their files |
+| `npm run delete-user -- --email name@example.com [--yes]` | Deletes a user, their tasks and their files; a mentor's group is closed first. Without `--yes` it only previews |
 | `npm run report [-- --out report.csv]` | Progress by group, optional CSV |
 | `npm run cleanup-files [-- --yes]` | Deletes old Cloudinary files not linked to anything |
 | `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/NijaTask-backups/nijatask-backup-*.json.gz` (outside the project) |

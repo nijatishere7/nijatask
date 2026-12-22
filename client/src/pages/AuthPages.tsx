@@ -80,7 +80,7 @@ function DemoLogin({ divided, onError }: { divided: boolean; onError: (message: 
 }
 
 export function LoginPage() {
-  const { sessionExpired } = useAuth();
+  const { sessionExpired, accountDeleted } = useAuth();
   const [error, setError] = useState('');
   const { options, failed } = useAuthOptions();
   // The page to return to after signing in (e.g. an invite) is passed along to the pages linked here and back
@@ -89,6 +89,7 @@ export function LoginPage() {
   return (
     <AuthCard title="Sign in" subtitle={SUBTITLE}>
       {sessionExpired && !error && <div className={noticeBoxClass}>Your session has expired, please sign in again.</div>}
+      {accountDeleted && !error && <div role="status" className={noticeBoxClass}>Your account was deleted.</div>}
       {error && <div className={errorBoxClass} role="alert">{error}</div>}
 
       {/* The GuestOnly guard redirects the user once they are signed in */}

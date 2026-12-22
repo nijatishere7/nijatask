@@ -69,7 +69,7 @@ export const closeGroup = async (mentor: UserDoc): Promise<UserDoc> => {
   await User.updateOne({ _id: mentor._id, role: 'mentor', inviteCode: { $exists: false } }, { $set: { role: 'mentee', ...SOLO } });
   // After the database: a storage error must not stop the close
   await releaseFiles(files);
-  await notify(unlinked, 'group_closed', `${mentor.fullName} closed the group. Your personal tasks are still here`);
+  await notify(unlinked, 'group_closed', `${mentor.fullName} closed the group. Your personal tasks are still here`, null, { actorId: mentor._id });
   return (await User.findById(mentor._id))!;
 };
 
@@ -82,7 +82,7 @@ export const leaveGroup = async (user: UserDoc): Promise<UserDoc> => {
   );
   if (!before) throw new HttpError(400, 'You are not in a group');
   if (before.mentorLinkStatus === 'approved' && before.mentorId) {
-    await notify([before.mentorId], 'mentee_left', `${before.fullName} left your group`);
+    await notify([before.mentorId], 'mentee_left', `${before.fullName} left your group`, null, { actorId: before._id });
   }
   return (await User.findById(user._id))!;
 };

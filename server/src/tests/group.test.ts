@@ -276,7 +276,7 @@ describe('closing a group', () => {
 });
 
 describe('requests that race with closing', () => {
-  /** Lets the group close just before the given write of the request under test */
+  /** Lets the group close just before the request under test writes to the user (User.findOneAndUpdate) */
   const closeBeforeLinking = (mentor: UserDoc) => {
     const original = (User.findOneAndUpdate as (...args: unknown[]) => unknown).bind(User);
     const stub = mock.method(User, 'findOneAndUpdate', (async (...args: unknown[]) => {

@@ -222,7 +222,7 @@ router.post('/', async (req: AuthRequest, res) => {
   // One notification is enough for a series, not one per week
   const first = created[0];
   const label = count > 1 ? `${quote(data.title)} (${count}-week series)` : quote(first.title);
-  await notify(recipients as string[], 'task_assigned', notice(label), first._id, { title: pushTitle, body: label });
+  await notify(recipients as string[], 'task_assigned', notice(label), first._id, { title: pushTitle, body: label, actorId: user._id });
 
   res.status(201).json(count > 1 ? created.map(taskJson) : taskJson(first));
 });
@@ -423,6 +423,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
     await notify([task.assignedToId!], 'task_assigned', `You were given a private task: ${quote(task.title)}`, task._id, {
       title: 'New private task',
       body: quote(task.title),
+      actorId: user._id,
     });
   }
 
@@ -435,7 +436,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
       'deadline_changed',
       `The deadline of ${quote(task.title)} was changed`,
       task._id,
-      { body: quote(task.title) }
+      { body: quote(task.title), actorId: user._id }
     );
   }
 
@@ -482,7 +483,7 @@ router.post('/:id/submit', async (req: AuthRequest, res) => {
     'task_submitted',
     `${user.fullName} submitted ${quote(task.title)}${late ? ' (late)' : ''}`,
     task._id,
-    { body: `${user.fullName}: ${quote(task.title)}${late ? ' (late)' : ''}` }
+    { body: `${user.fullName}: ${quote(task.title)}${late ? ' (late)' : ''}`, actorId: user._id }
   );
 
   res.json({ taskId: task._id, progress: serializeProgress(updated, task.deadline) });
@@ -534,7 +535,7 @@ router.post('/:id/review', async (req: AuthRequest, res) => {
       ? `Your mentor approved ${quote(task.title)}`
       : `Your mentor requested changes on ${quote(task.title)}`,
     task._id,
-    { body: quote(task.title) }
+    { body: quote(task.title), actorId: user._id }
   );
 
   res.json({ taskId: task._id, menteeId: mentee._id.toString(), progress: serializeProgress(updated, task.deadline) });
@@ -585,7 +586,7 @@ router.post('/:id/comments', async (req: AuthRequest, res) => {
     'comment',
     `${user.fullName} commented on ${quote(task.title)}: ${snippet}`,
     task._id,
-    { body: `${user.fullName} · ${quote(task.title)}: ${snippet}` }
+    { body: `${user.fullName} · ${quote(task.title)}: ${snippet}`, actorId: user._id }
   );
   res.status(201).json(serializeProgress(updated, task.deadline));
 });

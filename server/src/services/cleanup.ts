@@ -1,5 +1,5 @@
 import { storage, type FileKind } from './storage';
-import { FOLDER, isFileUsed } from './attachments';
+import { FOLDER, isFileUsed, userPrefix } from './attachments';
 
 /** Do not touch freshly uploaded files whose form has not been submitted yet */
 export const ORPHAN_GRACE_MS = 24 * 3600 * 1000;
@@ -33,4 +33,20 @@ export const deleteFiles = async (files: OrphanFile[]): Promise<{ deleted: numbe
     });
   }
   return { deleted: files.length - failed, failed };
+};
+
+/** For account deletion: the user's unused files, however new (also the ones never attached). A storage error is only logged. */
+export const deleteUserFiles = async (userId: unknown): Promise<void> => {
+  if (!storage.enabled) return;
+  try {
+    const unused: OrphanFile[] = [];
+    for (const kind of KINDS) {
+      for (const { publicId } of await storage.list(userPrefix(userId), kind)) {
+        if (!(await isFileUsed(publicId))) unused.push({ publicId, kind });
+      }
+    }
+    await deleteFiles(unused);
+  } catch (err) {
+    console.error('[cleanup] could not delete the files of a deleted user:', String(userId), err);
+  }
 };

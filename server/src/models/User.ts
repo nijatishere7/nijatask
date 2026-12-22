@@ -18,7 +18,7 @@ export interface IUser {
   inviteCode?: string;
   // When incremented, old tokens become invalid (deactivation etc.)
   tokenVersion: number;
-  // If the coordinator has deactivated the account (access ended, mentor left): sign-in is blocked, history is kept
+  // If the operator has deactivated the account (access ended, mentor left): sign-in is blocked, history is kept
   deactivatedAt: Date | null;
   // Shared demo account: sensitive actions (group code, removing mentees etc.) are blocked
   isDemo: boolean;

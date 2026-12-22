@@ -11,15 +11,10 @@ import { forbidDemo } from '../middleware/demo';
 import { env } from '../config/env';
 import { DEMO_EMAILS } from '../services/demo';
 import { confirmJoin, findMentorByCode, INVALID_CODE } from '../services/groups';
+import { deleteAccount, endSessions } from '../services/accounts';
+import PushSubscription from '../models/PushSubscription';
 
 const router = Router();
-
-export const emailSchema = z
-  .string({ message: 'Enter your email' })
-  .trim()
-  .toLowerCase()
-  .pipe(z.email({ message: 'Email address is not valid' }))
-  .refine((v) => v.length <= 254, { message: 'Email address is too long' });
 
 const codeSchema = z
   .string({ message: 'Enter the code' })
@@ -33,6 +28,10 @@ export const fullNameSchema = z
   .trim()
   .min(1, { message: 'Enter your full name' })
   .max(80, { message: 'Full name is too long' });
+
+const renameSchema = z.object({ fullName: fullNameSchema });
+
+const deleteSchema = z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }) }, { message: 'Type DELETE to confirm' });
 
 const demoSchema = z.object({ role: z.enum(['mentor', 'mentee'], { message: 'Invalid role' }) });
 
@@ -49,13 +48,23 @@ router.get('/options', (_req, res) => {
   res.json({ demo: env.demoMode, googleClientId: env.googleClientId, signupOpen: env.signupOpen });
 });
 
+/** Cuts a name to the 80 characters the database holds, without cutting an emoji in half */
+const cutName = (name: string) => {
+  let cut = '';
+  for (const { segment } of new Intl.Segmenter().segment(name)) {
+    if (cut.length + segment.length > 80) break;
+    cut += segment;
+  }
+  return cut.trim();
+};
+
 /** The account of a Google user, made on the first sign-in. The identity is `sub`: an account is never matched by email. */
 const findOrCreateGoogleUser = async (sub: string, email: string, name: string) => {
   const existing = await User.findOne({ googleId: sub });
   if (existing) return { user: existing, created: false };
   if (!env.signupOpen) throw new HttpError(403, 'Sign-ups are closed at the moment.', 'SIGNUP_CLOSED');
 
-  const fullName = (name.trim() || email.split('@')[0]).slice(0, 80);
+  const fullName = cutName(name.trim()) || cutName(email.split('@')[0]);
   try {
     const user = await User.create({ googleId: sub, email, fullName, role: 'mentee' });
     return { user, created: true };
@@ -99,6 +108,29 @@ router.get('/me', protect, async (req: AuthRequest, res) => {
   res.json(await publicUser(currentUser(req)));
 });
 
+// Edit the name. The email comes from Google.
+router.patch('/me', protect, forbidDemo, async (req: AuthRequest, res) => {
+  const { fullName } = parse(renameSchema, req.body);
+  const user = currentUser(req);
+  user.fullName = fullName;
+  await user.save();
+  res.json(await publicUser(user));
+});
+
+// Every token of this account stops working and no device keeps getting its notifications
+router.post('/sign-out-all', protect, forbidDemo, async (req: AuthRequest, res) => {
+  const { _id } = currentUser(req);
+  await endSessions(_id);
+  await PushSubscription.deleteMany({ userId: _id });
+  res.status(204).end();
+});
+
+router.delete('/me', protect, forbidDemo, async (req: AuthRequest, res) => {
+  parse(deleteSchema, req.body);
+  await deleteAccount(currentUser(req));
+  res.status(204).end();
+});
+
 // Mentee: request to join via a mentor's group code (including switching to a new mentor)
 router.post('/join-mentor', protect, forbidDemo, async (req: AuthRequest, res) => {
   const user = currentUser(req);
@@ -122,9 +154,9 @@ router.post('/join-mentor', protect, forbidDemo, async (req: AuthRequest, res) =
   );
   if (!joined) throw new HttpError(403, 'This action is for mentees only');
   if (!(await confirmJoin(joined._id, mentor._id, code))) throw new HttpError(400, INVALID_CODE);
-  await notify([mentor._id], 'join_request', `${user.fullName} wants to join your group`);
+  await notify([mentor._id], 'join_request', `${user.fullName} wants to join your group`, null, { actorId: user._id });
   if (oldMentorId && !oldMentorId.equals(mentor._id)) {
-    await notify([oldMentorId], 'mentee_left', `${user.fullName} switched to another mentor and left your group`);
+    await notify([oldMentorId], 'mentee_left', `${user.fullName} switched to another mentor and left your group`, null, { actorId: user._id });
   }
 
   res.json(await publicUser(joined));

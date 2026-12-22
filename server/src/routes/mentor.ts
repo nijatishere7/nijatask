@@ -60,7 +60,7 @@ router.post('/mentees/:id/approve', async (req: AuthRequest, res) => {
   if (!approved) throw new HttpError(404, 'Mentee not found');
   // Existing group tasks now apply to the new mentee too (for reminders and the report)
   await ensureProgressForNewMentee(mentor._id, mentee._id);
-  await notify([mentee._id], 'join_approved', `${mentor.fullName} approved your join request. Welcome!`);
+  await notify([mentee._id], 'join_approved', `${mentor.fullName} approved your join request. Welcome!`, null, { actorId: mentor._id });
   res.json({ id: approved._id.toString(), status: approved.mentorLinkStatus });
 });
 
@@ -71,7 +71,7 @@ router.post('/mentees/:id/reject', async (req: AuthRequest, res) => {
   mentee.mentorId = null;
   mentee.mentorLinkStatus = 'none';
   await mentee.save();
-  await notify([mentee._id], 'join_rejected', `${mentor.fullName} declined your join request. You can apply again with a different group code`);
+  await notify([mentee._id], 'join_rejected', `${mentor.fullName} declined your join request. You can apply again with a different group code`, null, { actorId: mentor._id });
   res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
 });
 
@@ -88,7 +88,9 @@ router.delete('/mentees/:id', forbidDemo, async (req: AuthRequest, res) => {
     wasApproved ? 'removed_from_group' : 'join_rejected',
     wasApproved
       ? `${mentor.fullName} removed you from the group. You can join another mentor with a new group code`
-      : `${mentor.fullName} declined your join request. You can apply again with a different group code`
+      : `${mentor.fullName} declined your join request. You can apply again with a different group code`,
+    null,
+    { actorId: mentor._id }
   );
   res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
 });

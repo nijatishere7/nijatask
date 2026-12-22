@@ -1,5 +1,7 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { isValidObjectId } from 'mongoose';
 import { connectDB, disconnectDB } from '../config/db';
+import User, { findOneByEmail, type UserDoc } from '../models/User';
 
 /** Shared runner for terminal scripts: parses arguments, connects to the database, reports errors cleanly */
 export const runCli = async <O extends NonNullable<ParseArgsConfig['options']>>(
@@ -32,4 +34,18 @@ export const requireArg = (values: Record<string, unknown>, name: string, usage:
     throw new Error(`--${name} is required.\nUsage: ${usage}`);
   }
   return v.trim();
+};
+
+/** The two ways to name one account. Two Google accounts can share an email; the ID is always exact. */
+export const USER_OPTIONS = { email: { type: 'string' }, id: { type: 'string' } } as const;
+
+export const requireUser = async (values: Record<string, unknown>, usage: string): Promise<UserDoc> => {
+  if ((values.email === undefined) === (values.id === undefined)) {
+    throw new Error(`Give either --email or --id.\nUsage: ${usage}`);
+  }
+  const by = values.id === undefined ? 'email' : 'id';
+  const value = requireArg(values, by, usage);
+  const user = by === 'email' ? await findOneByEmail(value) : isValidObjectId(value) ? await User.findById(value) : null;
+  if (!user) throw new Error(`No user found with ${by} ${value}`);
+  return user;
 };

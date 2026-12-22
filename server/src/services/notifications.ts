@@ -10,6 +10,11 @@ export interface PushText {
 
 type Id = mongoose.Types.ObjectId | string;
 
+interface NotifyOptions extends PushText {
+  /** The person whose action it is: required when the text names or quotes someone */
+  actorId?: Id;
+}
+
 /**
  * Creates notifications for users. Sending a notification must never break the main operation,
  * so an error is only written to the log.
@@ -19,12 +24,12 @@ export const notify = async (
   type: NotificationType,
   text: string,
   taskId: Id | null = null,
-  push: PushText = {}
+  { actorId, ...push }: NotifyOptions = {}
 ): Promise<void> => {
   if (userIds.length === 0) return;
   const body = text.slice(0, 500);
   try {
-    await Notification.insertMany(userIds.map((userId) => ({ userId, type, text: body, taskId })));
+    await Notification.insertMany(userIds.map((userId) => ({ userId, type, text: body, taskId, actorId })));
   } catch (err) {
     console.error('[notify] could not create notification:', err);
   }

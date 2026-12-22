@@ -568,7 +568,7 @@ describe('Sessions', () => {
   });
 });
 
-describe('Coordinator and mentor tools (decline/removal notifications, switching mentee, deactivated account)', () => {
+describe('Operator and mentor tools (decline/removal notifications, switching mentee, deactivated account)', () => {
   const notes = async (token: string) => (await api('GET', '/notifications', undefined, token)).body.items as { type: string }[];
 
   test('setup: a mentor and 3 mentees', async () => {
@@ -1112,26 +1112,19 @@ describe('Backup', () => {
 });
 
 describe('update-user script', () => {
-  test('validates and changes name and email; does nothing without --yes', async () => {
+  test('validates and changes the name; does nothing without --yes', async () => {
     const a = await mentorUser('Wrong Name');
-    const b = await mentorUser('Other Mentor');
-    const oldEmail = a.user.email;
+    const user = async () => (await User.findById(a.user.id))!;
 
-    const preview = await updateUser(oldEmail, { fullName: '  Sam Lee ', email: 'SAM.LEE@example.com' }, false);
-    assert.deepEqual(preview.map((c) => c.to), ['Sam Lee', 'sam.lee@example.com']);
-    assert.equal((await User.findById(a.user.id))?.fullName, 'Wrong Name');
+    assert.deepEqual(await updateUser(await user(), '  Sam Lee ', false), { from: 'Wrong Name', to: 'Sam Lee' });
+    assert.equal((await user()).fullName, 'Wrong Name');
+    await assert.rejects(updateUser(await user(), '   ', true), /Enter your full name/);
 
-    await assert.rejects(updateUser(oldEmail, { email: b.user.email }, true), /already used by another account/);
-    await assert.rejects(updateUser(oldEmail, { email: 'invalid' }, true), /not valid/);
-    await assert.rejects(updateUser(oldEmail, { fullName: '   ' }, true), /Enter your full name/);
-    await assert.rejects(updateUser('missing@example.com', { fullName: 'Priya Shah' }, true), /No user found/);
-
-    await updateUser(oldEmail, { fullName: 'Sam Lee', email: 'sam.lee@example.com' }, true);
+    await updateUser(await user(), 'Sam Lee', true);
     const me = await api('GET', '/auth/me', undefined, a.token);
     assert.equal(me.status, 200);
     assert.equal(me.body.fullName, 'Sam Lee');
-    assert.equal(me.body.email, 'sam.lee@example.com');
-    assert.deepEqual(await updateUser('sam.lee@example.com', { fullName: 'Sam Lee' }, true), []);
+    assert.equal(await updateUser(await user(), 'Sam Lee', true), null);
   });
 });
 
@@ -1208,7 +1201,7 @@ describe('Operational stability: health, error reporting, CORS, parallel decisio
   });
 });
 
-describe('Coordinator scripts (in a separate process, on the test database)', () => {
+describe('CLI scripts (in a separate process, on the test database)', () => {
   /** Runs the script like a real CLI; MONGO_URI is passed explicitly so the real database from .env is never used */
   const runScript = async (file: string, args: string[]) => {
     const { execFile } = await import('node:child_process');
@@ -1263,6 +1256,47 @@ describe('Coordinator scripts (in a separate process, on the test database)', ()
     assert.equal(r.code, 0, r.out);
     assert.equal((await api('GET', '/auth/me', undefined, s.sm.token)).status, 401);
     assert.ok((await User.findById(s.sm.user.id))!.deactivatedAt);
+  });
+
+  test('the user can be named by --id when two accounts share an email, never by both', async () => {
+    const [one, two] = await Promise.all(
+      ['cli-twin-1', 'cli-twin-2'].map((googleId) => User.create({ fullName: 'Twin', email: 'twin@example.com', googleId, role: 'mentee' }))
+    );
+    const byEmail = await runScript('updateUser.ts', ['--email', 'twin@example.com', '--name', 'First Twin', '--yes']);
+    assert.notEqual(byEmail.code, 0);
+    assert.match(byEmail.out, /More than one account/);
+    const both = await runScript('updateUser.ts', ['--email', 'twin@example.com', '--id', String(one._id), '--name', 'First Twin']);
+    assert.match(both.out, /either --email or --id/);
+
+    for (const [file, args] of [
+      ['updateUser.ts', ['--id', String(one._id), '--name', 'First Twin', '--yes']],
+      ['deactivateUser.ts', ['--id', String(one._id)]],
+      ['deleteUser.ts', ['--id', String(two._id), '--yes']],
+    ] as const) {
+      const r = await runScript(file, [...args]);
+      assert.equal(r.code, 0, r.out);
+    }
+    const left = (await User.findById(one._id))!;
+    assert.equal(left.fullName, 'First Twin');
+    assert.ok(left.deactivatedAt);
+    assert.equal(await User.exists({ _id: two._id }), null);
+  });
+
+  test('delete-user: closes a mentor\'s group, and says so before --yes', async () => {
+    const mentor = await mentorUser('Mentor Gone');
+    const mentee = await menteeOf('Mentee Kept', mentor);
+    const t = await api('POST', '/tasks', { title: 'Group', type: 'group', deadline: inHours(30) }, mentor.token);
+
+    const preview = await runScript('deleteUser.ts', ['--email', mentor.user.email]);
+    assert.equal(preview.code, 0, preview.out);
+    assert.match(preview.out, /1 mentee\(s\): it will be closed/);
+    assert.ok(await User.exists({ _id: mentor.user.id }));
+
+    const r = await runScript('deleteUser.ts', ['--email', mentor.user.email, '--yes']);
+    assert.equal(r.code, 0, r.out);
+    assert.equal(await User.exists({ _id: mentor.user.id }), null);
+    assert.equal(await Task.exists({ _id: t.body._id }), null);
+    assert.equal((await User.findById(mentee.user.id))!.mentorId, null);
   });
 
   test('delete-user: does nothing without --yes; with confirmation the user and their tasks are deleted', async () => {

@@ -68,7 +68,7 @@ export const checkSize = (name: string, kind: FileKind, bytes: number) => {
 };
 
 /** Each user's files live in their own folder: you cannot "attach" someone else's file */
-const userPrefix = (userId: unknown) => `${FOLDER}/${String(userId)}/`;
+export const userPrefix = (userId: unknown) => `${FOLDER}/${String(userId)}/`;
 export const newPublicId = (userId: unknown, ext: string, kind: FileKind) =>
   `${userPrefix(userId)}${randomUUID()}${kind === 'raw' ? `.${ext}` : ''}`;
 
