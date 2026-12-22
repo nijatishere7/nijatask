@@ -13,6 +13,7 @@ interface AuthContextValue {
   offline: boolean;
   signIn: (token: string, user: User) => void;
   signOut: () => void;
+  /** Updates the signed-in user; ignored after they have signed out */
   setUser: (user: User) => void;
   refresh: () => Promise<void>;
 }
@@ -69,7 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setUser = useCallback((u: User) => {
     changes.current++;
-    setUserState(u);
+    // The answer to a request can arrive after sign-out: it must not bring the user back
+    setUserState((prev) => (prev?.id === u.id ? u : prev));
   }, []);
 
   const refresh = useCallback(async () => {

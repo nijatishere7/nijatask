@@ -105,7 +105,7 @@ export function MentorPanel({ onMembersChanged }: { onMembersChanged: () => void
           {/* Without a code the group was being closed and something interrupted it */}
           <p className={`${hintClass} mt-1`}>
             {user.isDemo
-              ? 'Mentees use this code to join a group. This is the demo group: it can\'t be joined or closed.'
+              ? 'Mentees use this code to join a group. This is the demo group: it can\'t be joined or closed, and its mentees can\'t be removed.'
               : user.inviteCode
               ? 'Share the code or the invite link with your mentees. Anyone who joins enters the group after you approve them.'
               : 'Closing the group did not finish, so nobody can join it.'}

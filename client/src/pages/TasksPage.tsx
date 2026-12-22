@@ -220,7 +220,8 @@ export function TasksPage() {
 
       {user.role === 'mentor' && !loading && !failed && menteesProgress.length === 0 && (
         <p className="p-3 rounded-lg border border-accent/40 bg-accent-soft text-sm text-accent-ink">
-          You have no approved mentees yet. You can find your group code on the <Link to={PATHS.group} className={linkClass}>My group</Link> page.
+          {user.inviteCode ? 'You have no approved mentees yet. You can find your group code' : 'Closing the group did not finish. Close it again'} on
+          the <Link to={PATHS.group} className={linkClass}>My group</Link> page.
         </p>
       )}
 
