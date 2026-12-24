@@ -118,7 +118,7 @@ export function MentorPanel({ onMembersChanged }: { onMembersChanged: () => void
               {user.inviteCode}
             </code>
             <button type="button" onClick={() => copy('code', user.inviteCode!)} title="Copy code" aria-label="Copy code" className={iconButtonClass}>
-              {copied === 'code' ? <Check className="w-4 h-4 text-primary-ink" /> : <Copy className="w-4 h-4" />}
+              {copied === 'code' ? <Check className="w-4 h-4 text-success-ink" /> : <Copy className="w-4 h-4" />}
             </button>
             {!user.isDemo && (
               <>

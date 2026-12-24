@@ -223,7 +223,7 @@ export function TaskCard({ task, user, now, onChanged, highlighted, mentees = []
           </span>
         </span>
         {status === 'done' && (
-          <span className="inline-flex items-center gap-1.5 text-primary-ink font-medium">
+          <span className="inline-flex items-center gap-1.5 text-success-ink font-medium">
             <CheckCircle2 className="w-4 h-4" aria-hidden /> {isPersonal ? 'Done' : 'Approved'}
           </span>
         )}

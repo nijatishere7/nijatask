@@ -9,7 +9,7 @@ import { LinkifiedText } from './LinkifiedText';
 const DOT: Record<HistoryEntry['action'], string> = {
   submitted: 'bg-accent',
   withdrawn: 'bg-line-strong',
-  approved: 'bg-primary',
+  approved: 'bg-success',
   changes_requested: 'bg-accent',
 };
 

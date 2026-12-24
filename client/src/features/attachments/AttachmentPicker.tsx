@@ -107,7 +107,7 @@ function PickerRow({ item, disabled, onRemove, onCancel }: { item: DraftItem; di
           {item.source === 'existing' && <span>· attached</span>}
           {item.source === 'new' && item.state === 'ready' && <span>· will upload on submit</span>}
           {item.source === 'new' && item.state === 'done' && (
-            <span className="inline-flex items-center gap-1 text-primary-ink"><CircleCheck className="w-3.5 h-3.5" aria-hidden /> uploaded</span>
+            <span className="inline-flex items-center gap-1 text-success-ink"><CircleCheck className="w-3.5 h-3.5" aria-hidden /> uploaded</span>
           )}
         </span>
         {item.source === 'new' && item.state === 'uploading' && (

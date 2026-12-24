@@ -48,7 +48,7 @@ While sign-ups are open, anyone can sign in with Google, without an invitation. 
 - JWT sessions that can be ended everywhere at once, rate limiting per user and address, Zod validation
 - Caps that keep a free-tier deployment alive: 500 tasks per user, 50 mentees per group, and a pause on sign-ups or uploads when storage is nearly full
 - The daily demo reset touches only demo data, so the demo and real accounts can share a database
-- Light and dark theme, English UI
+- Light theme, English UI
 
 ## Tech stack
 

@@ -25,14 +25,15 @@ import type { AppNotification, NotificationList, NotificationType } from '../../
 
 const POLL_MS = 60_000;
 
-// Green = information, amber = needs attention, grey = leaving the group/rejection
-const GREEN = 'bg-primary-soft text-primary-ink';
+// Green = approved, neutral = information, amber = needs attention, grey = leaving the group/rejection
+const GREEN = 'bg-success-soft text-success-ink';
+const INFO = 'bg-primary-soft text-primary-ink';
 const AMBER = 'bg-accent-soft text-accent-ink';
 const GREY = 'bg-surface-2 text-muted';
 
 const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
-  task_assigned: { Icon: ClipboardList, tone: GREEN },
-  deadline_changed: { Icon: CalendarClock, tone: GREEN },
+  task_assigned: { Icon: ClipboardList, tone: INFO },
+  deadline_changed: { Icon: CalendarClock, tone: INFO },
   deadline_soon: { Icon: Clock, tone: AMBER },
   task_submitted: { Icon: Send, tone: AMBER },
   task_approved: { Icon: CheckCircle2, tone: GREEN },
@@ -42,7 +43,7 @@ const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
   mentee_left: { Icon: UserMinus, tone: GREY },
   join_rejected: { Icon: UserX, tone: GREY },
   removed_from_group: { Icon: UserMinus, tone: GREY },
-  comment: { Icon: MessageSquare, tone: GREEN },
+  comment: { Icon: MessageSquare, tone: INFO },
   group_closed: { Icon: UserMinus, tone: GREY },
 };
 /**

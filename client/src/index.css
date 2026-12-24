@@ -1,54 +1,33 @@
 @import "tailwindcss";
 
-/* NijaTask palette: cool off-white ground, indigo primary (progress, approved), amber accent (needs attention), red danger (overdue, destructive). Dark theme follows the OS setting. */
+/* NijaTask palette: light grey ground, white cards, near-black primary. Colour is kept for status: muted green (approved, done),
+   amber (needs attention) and red (overdue, destructive). Light only, whatever the OS setting. */
 :root {
   color-scheme: light;
-  --c-ground: #f6f7fb;
+  --c-ground: #ebedf1;
   --c-surface: #ffffff;
-  --c-surface-2: #eef0f7;
+  --c-surface-2: #ebedf1;
   --c-raised: #ffffff;
-  --c-line: #d9dcea;
-  --c-line-strong: #b7bcd3;
-  --c-ink: #161a2e;
-  --c-muted: #52587a;
-  --c-primary: #4338ca;
-  --c-primary-hover: #3730a3;
-  --c-primary-ink: #4338ca;
-  --c-primary-soft: #e7e8fb;
+  --c-line: #d4d8df;
+  --c-line-strong: #acadb1;
+  --c-ink: #080808;
+  /* One step darker than #706f70, which is only 4.27:1 on the ground */
+  --c-muted: #656466;
+  --c-primary: #353536;
+  --c-primary-hover: #080808;
+  --c-primary-ink: #353536;
+  --c-primary-soft: #e1e4ea;
   --c-on-primary: #ffffff;
+  --c-success: #4f7a5c;
+  --c-success-ink: #2f5d41;
+  --c-success-soft: #e4efe7;
   --c-on-accent: #2a1705;
-  --c-accent: #d97706;
-  --c-accent-ink: #92400e;
-  --c-accent-soft: #fdf0d8;
-  --c-danger: #b42318;
-  --c-danger-ink: #9a1c12;
-  --c-danger-soft: #fdecea;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --c-ground: #0f1120;
-    --c-surface: #161a2c;
-    --c-surface-2: #1d2238;
-    --c-raised: #2a3050;
-    --c-line: #2a3048;
-    --c-line-strong: #3d4566;
-    --c-ink: #e7e9f5;
-    --c-muted: #a3a9c7;
-    --c-primary: #5b54e6;
-    --c-primary-hover: #6761eb;
-    --c-primary-ink: #b1adff;
-    --c-primary-soft: #23234a;
-    --c-on-primary: #ffffff;
-    --c-on-accent: #2a1705;
-    --c-accent: #f0a43a;
-    --c-accent-ink: #f5bf72;
-    --c-accent-soft: #3a2a14;
-    --c-danger: #c0392b;
-    --c-danger-ink: #f2918a;
-    --c-danger-soft: #3a1d1a;
-  }
+  --c-accent: #b98232;
+  --c-accent-ink: #744811;
+  --c-accent-soft: #f6ecda;
+  --c-danger: #a9443b;
+  --c-danger-ink: #8c2f27;
+  --c-danger-soft: #f7e6e4;
 }
 
 @theme inline {
@@ -65,6 +44,9 @@
   --color-primary-ink: var(--c-primary-ink);
   --color-primary-soft: var(--c-primary-soft);
   --color-on-primary: var(--c-on-primary);
+  --color-success: var(--c-success);
+  --color-success-ink: var(--c-success-ink);
+  --color-success-soft: var(--c-success-soft);
   --color-on-accent: var(--c-on-accent);
   --color-accent: var(--c-accent);
   --color-accent-ink: var(--c-accent-ink);
@@ -106,7 +88,7 @@
     display: none;
   }
   ::selection {
-    background: var(--c-accent-soft);
+    background: var(--c-line);
     color: var(--c-ink);
   }
   :focus-visible {
