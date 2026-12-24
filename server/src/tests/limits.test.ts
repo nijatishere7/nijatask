@@ -8,6 +8,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDB, disconnectDB } from '../config/db';
+import { env } from '../config/env';
 import { LIMITS } from '../config/limits';
 import { createApp } from '../app';
 import { signToken } from '../middleware/auth';
@@ -19,6 +20,7 @@ import { database, databaseFull } from '../services/capacity';
 import { google, type GoogleProfile } from '../services/google';
 import { closeGroup } from '../services/groups';
 import { notify } from '../services/notifications';
+import { HttpError } from '../utils/http';
 import { startWithLimits } from './helpers';
 
 let mongo: MongoMemoryServer;
@@ -244,6 +246,33 @@ describe('signing in, joining and invite previews are counted apart', () => {
     const base = startWithLimits(t);
     for (let i = 0; i < 20; i++) assert.equal((await signIn(base, 'invented')).status, 401);
     assert.deepEqual(await signIn(base, credentialFor('locked-out')), { status: 429, body: FAILED });
+  });
+
+  test('newcomers refused because sign-ups are closed do not lock out an existing user', async (t) => {
+    const base = startWithLimits(t);
+    const existing = credentialFor('early');
+    assert.equal((await signIn(base, existing)).status, 201);
+    env.signupOpen = false;
+    try {
+      for (let i = 0; i < 20; i++) assert.equal((await signIn(base, credentialFor(`late-${i}`))).status, 403);
+      assert.equal((await signIn(base, existing)).status, 200);
+    } finally {
+      env.signupOpen = true;
+    }
+  });
+
+  test('refusals by the limit of 60 and a server that is not ready are no failed sign-ins either', async (t) => {
+    const base = startWithLimits(t);
+    const verify = mock.method(google, 'verify', async () => {
+      throw new HttpError(503, 'Not now');
+    });
+    for (let i = 0; i < 20; i++) assert.equal((await signIn(base, 'any')).status, 503);
+    verify.mock.restore();
+    const existing = credentialFor('regular');
+    for (let i = 0; i < 40; i++) assert.ok((await signIn(base, existing)).status < 300);
+    for (let i = 0; i < 21; i++) {
+      assert.deepEqual(await signIn(base, existing), { status: 429, body: { message: 'Too many sign-ins from this network. Try again in 15 minutes.' } });
+    }
   });
 
   test('wrong codes stop only their user, and only that action', async (t) => {

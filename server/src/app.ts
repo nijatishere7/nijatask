@@ -51,8 +51,9 @@ export const apiLimitKey = (req: Request): string => {
 const FAILED_ATTEMPTS = 'Too many failed attempts. Try again in 15 minutes.';
 
 /**
- * Refuses an address after too many failed requests. A request counts once it has failed, not while it runs
+ * Refuses an address after too many failed sign-ins. A request counts once it has failed, not while it runs
  * (as with skipSuccessfulRequests): people who sign in at the same moment do not refuse each other.
+ * Only a wrong request or credential is a failure, not closed sign-ups (403), another limit (429) or a full database (503).
  */
 const failureLimiter = (limit: number): RequestHandler => {
   const failures = counter(WINDOW_MS);
@@ -64,7 +65,7 @@ const failureLimiter = (limit: number): RequestHandler => {
       return;
     }
     res.on('finish', () => {
-      if (res.statusCode >= 400) void failures.increment(address);
+      if ([400, 401].includes(res.statusCode)) void failures.increment(address);
     });
     next();
   };

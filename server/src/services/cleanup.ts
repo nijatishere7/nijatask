@@ -6,7 +6,7 @@ import TaskProgress from '../models/TaskProgress';
 import Upload from '../models/Upload';
 import User from '../models/User';
 import { storage, type FileKind, type StoredFile } from './storage';
-import { FOLDER, SIZE_LIMITS, isFileUsed, releaseFiles, userPrefix } from './attachments';
+import { FOLDER, SIZE_LIMITS, isFileUsed, releaseFiles } from './attachments';
 import { destroyFile } from './uploadQuota';
 
 /** Do not touch freshly uploaded files whose form has not been submitted yet */
@@ -88,14 +88,16 @@ export const fixFileProblems = async ({ orphans, missing, sizes, unlisted }: Fil
   return { deleted, failed: failed + unlisted };
 };
 
-/** For account deletion: the user's unused files, however new (also the ones never attached). A storage error is only logged. */
-export const deleteUserFiles = async (userId: unknown): Promise<void> => {
+/**
+ * For account deletion: the user's unused files, however new (also the ones never attached). A storage error is only logged.
+ * They are found by their Upload rows: listing them at Cloudinary would use up the hourly allowance all users share.
+ * A file without a row is left to the daily cleanup.
+ */
+export const deleteUserFiles = async (userId: Types.ObjectId): Promise<void> => {
   if (!storage.enabled) return;
   const unused: OrphanFile[] = [];
-  for (const { kind, files } of await listByKind(userPrefix(userId))) {
-    for (const { publicId } of files) {
-      if (!(await isFileUsed(publicId))) unused.push({ publicId, kind });
-    }
+  for (const { publicId, kind } of await Upload.find({ userId }).lean()) {
+    if (!(await isFileUsed(publicId))) unused.push({ publicId, kind });
   }
   await deleteFiles(unused);
 };

@@ -95,9 +95,15 @@ export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
 const lookUps = counter(3600_000);
 
-/** One user must not use up the look-ups Cloudinary allows for everybody, for example with invented file names */
-const countLookUp = async (userId: Types.ObjectId): Promise<void> => {
-  const { totalHits } = await lookUps.increment(String(userId));
+/** `googleId` is missing for users without a Google sign-in, such as the demo accounts */
+type Uploader = { _id: Types.ObjectId; googleId?: string; isDemo?: boolean };
+
+/**
+ * One user must not use up the look-ups Cloudinary allows for everybody, for example with invented file names.
+ * Counted per Google account: a deleted account that signs up again has a new ID, but no new look-ups.
+ */
+const countLookUp = async (user: Uploader): Promise<void> => {
+  const { totalHits } = await lookUps.increment(user.googleId ?? String(user._id));
   if (totalHits > LIMITS.fileLookUpsPerHour) throw new HttpError(429, 'Too many files attached in an hour. Try again in a little while');
 };
 
@@ -113,7 +119,7 @@ const lookUp = (publicId: string, kind: FileKind) =>
  * Demo accounts cannot add new files.
  */
 export const resolveAttachments = async (
-  user: { _id: Types.ObjectId; isDemo?: boolean },
+  user: Uploader,
   refs: AttachmentRef[],
   existing: IAttachment[] = []
 ): Promise<IAttachment[]> => {
@@ -136,7 +142,7 @@ export const resolveAttachments = async (
       throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     }
     // Before the row is made: a refused request must not leave one
-    await countLookUp(user._id);
+    await countLookUp(user);
     // Before the file is looked up: if it is destroyed from here on, this row is gone and mayStay says no
     const row = await rowForAttaching({ publicId: ref.publicId, userId: user._id, kind });
     // Signed for another kind: such a file has other limits than the ones it was let in with

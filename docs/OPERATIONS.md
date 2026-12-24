@@ -110,7 +110,7 @@ The general API limit is 600 requests per 15 minutes. A signed-in request (a tok
 | Demo logins | 30 | address |
 | Browser error reports | 30 | address |
 
-- A Google sign-in counts as failed only when it has failed, so a class of 50 can sign in at the same moment. More than 60 people behind one address have to spread out over a quarter of an hour.
+- A Google sign-in counts as failed only when the request or the Google token is wrong, and not before that is known, so a class of 50 can sign in at the same moment. Refusals because sign-ups are closed or paused do not count as failed. More than 60 people behind one address have to spread out over a quarter of an hour.
 - Guessing a group code is hopeless. There are 32^8 codes (about 1.1 trillion). One account at one address can try 40 in 15 minutes, 20 by joining and 20 by opening links. With 1,000 groups it would need about 780 years on average to hit any of them. One address with hundreds of accounts, at its 6000 requests per 15 minutes, would still need about 5 years. A hit only shows the mentor's name and lets the finder ask to join.
 
 `TRUST_PROXY` is the number of proxies between the visitor and the server. For Render it is `3`, checked on the live site in December 2026: the limits see the real visitor address, and forged address headers change nothing. Render can change this, so check it again if visitors get blocked together.
@@ -142,7 +142,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - If empty, file upload is hidden.
 - Limits (`server/src/config/limits.ts`): 10 MB for an image or document, 20 MB for a video, 50 MB of files and 20 uploads per hour for each user, no ZIP files.
-- Attaching a file makes the server look it up through the Cloudinary Admin API, whose hourly allowance all users share. Each user gets 40 look-ups per hour, then 429. If Cloudinary does not answer, the user gets a 503 and the log has a `[storage]` line.
+- Attaching a file makes the server look it up through the Cloudinary Admin API, whose hourly allowance all users share. Each Google account gets 40 look-ups per hour, then 429; deleting the NijaTask account does not reset them. If Cloudinary does not answer, the user gets a 503 and the log has a `[storage]` line.
 - When a mentee is no longer in a group, the files they handed in there stay and keep counting towards their 50 MB. Nothing is deleted automatically: the "Files" card on the Profile page shows how much space they take up and has a button to delete them. This also removes them for the former mentor.
 - Uploads pause for everybody (503) while 80% of the Cloudinary allowance is used. The server asks Cloudinary once an hour; if that fails, uploads stay open and the log has a `[capacity]` line.
 - Cloudinary cannot limit the size of a direct upload. It reports each upload to `POST https://<server>/api/internal/cloudinary` (signed with the API secret), and the server deletes a file that is too large. The address comes from `RENDER_EXTERNAL_URL`, which Render sets by itself; nothing has to be configured in Cloudinary. On a local machine there are no reports, and the daily cleanup does the job.

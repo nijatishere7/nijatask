@@ -9,12 +9,14 @@ import type { AddressInfo } from 'node:net';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDB, disconnectDB } from '../config/db';
+import { LIMITS } from '../config/limits';
 import { createApp } from '../app';
 import { signToken } from '../middleware/auth';
 import Notification from '../models/Notification';
 import PushSubscription from '../models/PushSubscription';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
+import Upload from '../models/Upload';
 import User from '../models/User';
 import { google, type GoogleProfile } from '../services/google';
 import { storage } from '../services/storage';
@@ -85,6 +87,12 @@ const file = (owner: Person, name: string) => {
   const publicId = `nijatask/${owner.id}/${name}`;
   files.add(publicId);
   return { publicId, kind: 'raw', name: `${name}.pdf`, size: 1, format: 'pdf', uploadedBy: owner.user._id, at: new Date() };
+};
+
+/** A file that was uploaded but never attached: only its Upload row tells whose it is */
+const looseFile = async (owner: Person, name: string) => {
+  const { publicId } = file(owner, name);
+  await Upload.create({ publicId, userId: owner.user._id, kind: 'raw', bytes: 1, declared: 1 });
 };
 
 const subscribe = (who: Person) =>
@@ -227,8 +235,8 @@ describe('deleting an account', () => {
     await TaskProgress.updateOne({ taskId: group, menteeId: leaving.user._id }, { $set: { attachments: [file(leaving, 'work')] } });
     await Task.updateOne({ _id: assigned }, { $set: { attachments: [file(mentor, 'for-one')] } });
     await Task.updateOne({ _id: group }, { $set: { attachments: [file(mentor, 'material')] } });
-    file(leaving, 'never-attached');
-    file(mentor, 'mentor-never-attached');
+    await looseFile(leaving, 'never-attached');
+    await looseFile(mentor, 'mentor-never-attached');
     await subscribe(leaving);
     await subscribe(mate);
     assert.ok(await Notification.exists({ userId: mentor.user._id, actorId: leaving.user._id }));
@@ -314,16 +322,14 @@ describe('deleting an account', () => {
     const who = await person('Storage');
     const task = await newTask(who, { type: 'personal' });
     await Task.updateOne({ _id: task }, { $set: { attachments: [file(who, 'stuck')] } });
-    const saved = { list: storage.list, destroy: storage.destroy };
-    Object.assign(storage, {
-      list: async () => Promise.reject(new Error('storage down')),
-      destroy: async () => Promise.reject(new Error('storage down')),
-    });
+    await looseFile(who, 'loose');
+    const { destroy } = storage;
+    storage.destroy = async () => Promise.reject(new Error('storage down'));
     const log = mock.method(console, 'error', () => {});
     try {
       assert.equal((await remove(who)).status, 204);
     } finally {
-      Object.assign(storage, saved);
+      storage.destroy = destroy;
       log.mock.restore();
     }
     assert.deepEqual(await traces(who), []);
@@ -352,7 +358,7 @@ describe('deleting an account', () => {
 
   test('what another device writes while the files are being deleted is removed too', async () => {
     const who = await person('Late');
-    file(who, 'loose');
+    await looseFile(who, 'loose');
     const destroy = storage.destroy;
     storage.destroy = async (id, kind) => {
       await Task.create({ title: 'Late', type: 'personal', creatorId: who.user._id, deadline: new Date(inHours(1)) });
@@ -375,5 +381,30 @@ describe('deleting an account', () => {
     assert.equal(second.status, 201);
     assert.notEqual(second.body.user.id, first.body.user.id);
     assert.deepEqual((await api('GET', '/tasks', undefined, second.body.token)).body, []);
+  });
+
+  test('it does not give new file look-ups to someone who signs up again with the same Google account', async () => {
+    const inspect = mock.method(storage, 'inspect', async () => null);
+    const list = mock.method(storage, 'list');
+    const signUp = async (sub: string) => (await api('POST', '/auth/google', { credential: credentialFor(sub, `${sub}@example.com`, 'Again') })).body;
+    const attach = (who: { token: string; user: { id: string } }, n: number) => {
+      const attachments = [{ publicId: `nijatask/${who.user.id}/invented-${n}.pdf`, kind: 'raw', name: 'a.pdf' }];
+      return api('POST', '/tasks', { title: 'Task', type: 'personal', deadline: inHours(48), attachments }, who.token);
+    };
+    try {
+      const first = await signUp('look-ups');
+      for (let i = 0; i < LIMITS.fileLookUpsPerHour; i++) assert.equal((await attach(first, i)).status, 400);
+      assert.equal((await api('DELETE', '/auth/me', { confirm: 'DELETE' }, first.token)).status, 204);
+
+      const second = await signUp('look-ups');
+      assert.notEqual(second.user.id, first.user.id);
+      assert.equal((await attach(second, 0)).status, 429);
+      assert.equal((await attach(await signUp('somebody-else'), 0)).status, 400);
+      assert.equal(inspect.mock.callCount(), LIMITS.fileLookUpsPerHour + 1);
+      assert.equal(list.mock.callCount(), 0);
+    } finally {
+      inspect.mock.restore();
+      list.mock.restore();
+    }
   });
 });

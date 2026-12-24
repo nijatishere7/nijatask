@@ -422,6 +422,13 @@ describe('looking files up at Cloudinary', () => {
     assert.equal((await createTask(other, [await upload(other, 1000)])).status, 201);
   });
 
+  test('users without a Google account are counted apart', async () => {
+    const [who, other] = [await person({ googleId: undefined }), await person({ googleId: undefined })];
+    for (let i = 0; i < 40; i++) assert.equal((await createTask(who, invented(who, 1))).status, 400);
+    assert.equal((await createTask(who, invented(who, 1))).status, 429);
+    assert.equal((await createTask(other, invented(other, 1))).status, 400);
+  });
+
   test('when Cloudinary does not answer, the user is told so and can try again', async () => {
     const log = mock.method(console, 'error', () => {});
     const who = await person();
@@ -601,18 +608,27 @@ describe('when a file is deleted its space is free again', () => {
     assert.equal(await used(who), 0);
   });
 
-  test('a deleted account leaves no rows, and one kind that cannot be listed does not keep the others', async () => {
+  test('a deleted account leaves no rows; its files go without a listing, or with the daily cleanup', async () => {
     mock.method(console, 'error', () => {});
     const who = await person();
-    const [image, doc] = [await upload(who, 100, { name: 'a.png' }), await upload(who, 100)];
+    const [stuck, doc, unknown] = [await upload(who, 100, { name: 'a.png' }), await upload(who, 100), await upload(who, 100)];
+    await Upload.deleteOne({ publicId: unknown.publicId });
     // Signed for but never uploaded
     await sign(who, 100);
-    const { list } = storage;
-    storage.list = async (prefix, kind) => (kind === 'image' ? Promise.reject(new Error('listing failed')) : list(prefix, kind));
+    const list = mock.method(storage, 'list');
+    const { destroy } = storage;
+    storage.destroy = async (publicId, kind) => (kind === 'image' ? Promise.reject(new Error('storage down')) : destroy(publicId, kind));
     assert.equal((await api('DELETE', '/auth/me', { confirm: 'DELETE' }, who.token)).status, 204);
-    assert.ok(has(image.publicId, 'image'));
+    assert.equal(list.mock.callCount(), 0);
     assert.equal(has(doc.publicId), false);
     assert.equal(await Upload.countDocuments({ userId: who.user._id }), 0);
+
+    // One that could not be deleted and one without a row: nothing in the database names them any more
+    storage.destroy = destroy;
+    assert.deepEqual([has(stuck.publicId, 'image'), has(unknown.publicId)], [true, true]);
+    for (const ref of [stuck, unknown]) await age(ref);
+    await cleanup();
+    assert.deepEqual([has(stuck.publicId, 'image'), has(unknown.publicId)], [false, false]);
   });
 });
 
@@ -698,6 +714,39 @@ describe('files on tasks of former groups', () => {
     assert.equal((await space(mentee)).formerFiles, 0);
     assert.equal((await deleteFormer(mentee)).status, 200);
     assert.ok(has(a.publicId) && has(b.publicId));
+  });
+
+  /** Runs `change` once, while the first file is being deleted */
+  const meanwhile = (change: (deleting: string) => Promise<unknown>) => {
+    const { destroy } = storage;
+    storage.destroy = async (publicId, kind) => {
+      storage.destroy = destroy;
+      await change(publicId);
+      await destroy(publicId, kind);
+    };
+  };
+
+  test('approved again while the first file is being deleted, the other one stays', async () => {
+    const { mentee, old, group, own, a, b, c } = await moved();
+    meanwhile(() => link(mentee, old));
+    const r = await deleteFormer(mentee);
+    // The answer is about the group they are in now: what they handed in to the other mentor is the former part
+    assert.deepEqual([r.status, r.body.formerFiles, r.body.formerBytes], [200, 1, 400]);
+    const left = [a, b].filter((f) => has(f.publicId)).map((f) => f.publicId);
+    assert.equal(left.length, 1);
+    assert.deepEqual([...(await filesOf(group, mentee)), ...(await filesOf(own, mentee))], left);
+    assert.ok(has(c.publicId));
+  });
+
+  test('a file attached to another task while the first one is being deleted stays', async () => {
+    const { mentee, a, b } = await moved();
+    let kept = a;
+    meanwhile(async (deleting) => {
+      kept = deleting === a.publicId ? b : a;
+      assert.equal((await createTask(mentee, [kept])).status, 201);
+    });
+    assert.equal((await deleteFormer(mentee)).status, 200);
+    assert.deepEqual([a, b].filter((f) => has(f.publicId)), [kept]);
   });
 
   test('if a file cannot be deleted the others still go, and trying again finishes it', async () => {
