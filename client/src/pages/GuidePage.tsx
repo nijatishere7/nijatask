@@ -131,7 +131,7 @@ export function GuidePage() {
         <p>All of this is on the Profile page.</p>
         <ul className={docListClass}>
           <li><b>Name:</b> you can change the name others see. The email comes from your Google account.</li>
-          <li><b>Sign out on all devices:</b> for a lost phone or a shared computer.</li>
+          <li><b>Sign out on all devices:</b> for a lost phone or a shared computer. Unfinished submission notes can stay in the browser there. To remove them too, sign out on that device itself.</li>
           <li><b>Delete account:</b> type DELETE to confirm. Your tasks, submissions, comments and files are deleted, and this cannot be undone. If you are a mentor, your group is closed first: its tasks are deleted for everyone.</li>
         </ul>
         <p>

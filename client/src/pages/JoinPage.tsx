@@ -88,7 +88,7 @@ function Invite({ code, user }: { code: string; user: User }) {
   return (
     <AuthCard
       title={<span className="break-words">Join {invite.mentorName}'s group?</span>}
-      subtitle={<span className="break-words">{invite.mentorName} will see your name, email and your work on group tasks.</span>}
+      subtitle={<span className="break-words">{invite.mentorName} will see your name, your email and your work on the tasks they give you.</span>}
     >
       <div className="grid gap-2">
         <button type="button" disabled={busy} onClick={send} className={primaryButtonClass}>

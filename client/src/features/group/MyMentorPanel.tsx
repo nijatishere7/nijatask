@@ -29,7 +29,7 @@ export function MyMentorPanel() {
         <p className={`${hintClass} mt-1`}>
           {user.isDemo
             ? 'Leaving the group is disabled for demo accounts.'
-            : 'Your mentor sees your name, email and your work on group tasks. Only you see your personal tasks.'}
+            : 'Your mentor sees your name, your email and your work on the tasks they give you. Only you see your personal tasks.'}
         </p>
       </div>
       {!user.isDemo && (

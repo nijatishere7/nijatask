@@ -44,7 +44,7 @@ export function PrivacyPage() {
           <li><b>When you are in the group:</b> your mentor also sees your progress, submissions, files and comments on the tasks they gave you. They do not see your personal tasks.</li>
           <li><b>If you are a mentor:</b> signed-in people who have your group code or invite link see your name. Your mentees see your name and the tasks, files, feedback and comments you give them.</li>
           <li><b>Other mentees:</b> they see nothing of your work, unless you share it (see below).</li>
-          <li><b>The person running NijaTask:</b> can look at everything that is stored, to keep the app working, answer requests and stop abuse.</li>
+          <li><b>The person running NijaTask:</b> can look at everything that is stored, to keep the app working, answer requests and stop abuse. They can also move a mentee to another mentor, who then sees the name and email without a request.</li>
         </ul>
       </DocSection>
 
@@ -52,7 +52,7 @@ export function PrivacyPage() {
         <ul className={docListClass}>
           <li>Sharing is off until you turn it on, and only possible on group tasks. A mentor can switch it off for a task, but not on for you.</li>
           <li>Group mates who have the same task can see the work once your mentor has approved it.</li>
-          <li>They see your name, the submission date, your latest note and your files. They do not see your email, the feedback, the comments, the history or whether it was late.</li>
+          <li>They see your name, the date and time you submitted, your latest note and your files. They have the same task, so they can tell if the work was late. They do not see your email, the feedback, the comments or the history.</li>
           <li>You can stop sharing at any time. The work also disappears for them when you leave the group. Links to the files that they opened before keep working for up to 15 minutes, and what they downloaded stays with them.</li>
         </ul>
       </DocSection>
@@ -60,9 +60,9 @@ export function PrivacyPage() {
       <DocSection title="What stays on your device">
         <p>The app keeps these in your browser's storage. It sets no cookies of its own.</p>
         <ul className={docListClass}>
-          <li>your sign-in and unfinished submission notes, both removed when you sign out;</li>
-          <li>a mentor's saved feedback snippets, which sections of the task list are open, and which hints you closed. These stay until you clear the site's data in your browser, also after you delete your account;</li>
-          <li>the app's own files, so that it opens without a connection.</li>
+          <li>Your sign-in and unfinished submission notes. Signing out on a device removes both there. If you were signed out from another device, or your session expired, unfinished notes stay in that browser until you sign in and out there or clear the site's data.</li>
+          <li>A mentor's saved feedback snippets, which sections of the task list are open, and which hints you closed. These stay until you clear the site's data in your browser, also after you delete your account. Each snippet also has its own delete button.</li>
+          <li>The app's own files, so that it opens without a connection.</li>
         </ul>
       </DocSection>
 
@@ -89,7 +89,7 @@ export function PrivacyPage() {
       <DocSection title="How long it is kept">
         <ul className={docListClass}>
           <li>Your data is kept while you have an account. What you delete in the app is deleted right away. Uploaded files that were never attached to a task are cleaned up after a day or two.</li>
-          <li>If you leave a group or are removed from it, your work on its tasks is not deleted. Your mentor no longer sees your work on group tasks, but still sees the private tasks they gave you, with your name, email and work. It goes when the mentor deletes the task or closes the group, or when you delete your account.</li>
+          <li>If you leave a group or are removed from it, your work on its tasks is not deleted. Your mentor no longer sees your work on group tasks, but still sees the private tasks they gave you, with your name, email and work. It goes when the mentor deletes the task or closes the group, or when you delete your account. Notifications your mentor already got can still show your name and the start of a comment for up to 60 days.</li>
           <li>When you sign out, this device stops getting push notifications. Its address is removed from the database the next time the app tries to use it.</li>
         </ul>
       </DocSection>

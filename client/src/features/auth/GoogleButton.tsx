@@ -5,7 +5,7 @@ interface GoogleId {
   initialize: (config: { client_id: string; callback: (response: { credential: string }) => void; ux_mode: 'popup' }) => void;
   renderButton: (
     parent: HTMLElement,
-    options: { theme: 'outline' | 'filled_black'; size: 'large'; text: 'continue_with'; width: number }
+    options: { theme: 'outline' | 'filled_black'; size: 'large'; text: 'continue_with'; locale: 'en'; width: number }
   ) => void;
 }
 
@@ -110,7 +110,7 @@ export function GoogleButton({ clientId, disabled, onCredential, placeholder, pr
       if (width === 0 || width === drawnWidth) return;
       drawnWidth = width;
       parent.replaceChildren();
-      google.renderButton(parent, { theme: dark ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', width });
+      google.renderButton(parent, { theme: dark ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', locale: 'en', width });
     };
     draw();
     const observer = new ResizeObserver(() => {
@@ -127,9 +127,11 @@ export function GoogleButton({ clientId, disabled, onCredential, placeholder, pr
   return (
     <>
       {!google && (late ? problem : placeholder)}
+      {/* While Google's frame loads, Google shows its own placeholder above it: the fixed height hides the second one, so the
+          page does not jump. The frame is 44px high and starts 2px higher; the padding and the open sides keep its focus ring. */}
       {/* The light colour scheme stops a white box behind Google's frame in dark mode; inert also reaches into the frame */}
       <div ref={box} inert={disabled}
-        className={`flex justify-center [color-scheme:light] ${google ? 'min-h-11' : ''} ${disabled ? 'opacity-50' : ''}`} />
+        className={`flex justify-center [color-scheme:light] ${google ? 'h-[44px] pt-[2px] overflow-y-clip' : ''} ${disabled ? 'opacity-50' : ''}`} />
     </>
   );
 }

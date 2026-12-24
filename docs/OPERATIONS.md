@@ -53,7 +53,7 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 
 ## Go-live checklist (opening the app to everyone)
 
-In this order. Until step 8 only the demo is open to strangers.
+In this order. Until step 9 only the demo is open to strangers.
 
 1. **Render:** set `GOOGLE_CLIENT_ID` (see [Google sign-in](#google-sign-in)). Leave `SIGNUP_OPEN` empty.
 2. **GitHub:** merge the pull request into `main`.
@@ -65,14 +65,22 @@ In this order. Until step 8 only the demo is open to strangers.
 5. **cron-job.org:** add the daily `cleanup-files` job (see [Daily and 10-minute jobs](#daily-and-10-minute-jobs-cron-required)) and run it once. It answers `"failed":0`.
 6. **A real iPhone:** open the site in Safari, add it to the Home Screen, open it from the icon and press "Continue with Google". The right answer is "Sign-ups aren't open yet": Google works, and no account was made.
 7. **Vercel:** set `VITE_CONTACT_EMAIL` to the public contact address and deploy again (it is built into the site). Check that `/privacy` and `/terms` show it.
-8. **Render:** set `SIGNUP_OPEN=1`. Only `1` opens sign-ups, `true` does not.
-9. **Try it once for real:** sign up with Google, add a task with a file, then delete the account on the Profile page. Afterwards the filter of step 4 finds nothing, and the file is gone from Cloudinary.
+8. **Google Cloud:** under Google Auth Platform > Audience, the app must be "In production", not "Testing". While it is "Testing", Google refuses people who are not on its list of test users. Your own account would not show this.
+9. **Render:** set `SIGNUP_OPEN=1`. Only `1` opens sign-ups, `true` does not.
+10. **Try it once for real:** sign up with Google, add a task with a file, then delete the account on the Profile page. Afterwards the filter of step 4 no longer lists your account, and the file is gone from Cloudinary. Other accounts in the list are now real users: leave them alone.
 
 **To close sign-ups again:** empty `SIGNUP_OPEN` in Render. People who already have an account and the demo are not affected.
 
 **To roll back:** close sign-ups first. Often that is enough, because it stops new accounts while you fix the problem. To go back to an older version, choose the earlier deploy in Render ("Rollback") and in Vercel ("Instant Rollback"), always both.
 
 > **Warning:** in the version before this release, the `reset-demo` job deletes **every** account, not only the demo. Before you roll the server back that far, switch off the `reset-demo` job in cron-job.org and make a backup. That version also has no Google sign-in, so real users cannot sign in until you go forward again.
+
+**To go forward again,** in this order:
+
+1. Deploy the new version in Render and Vercel, and check that it is live: the welcome page shows the Google button again.
+2. Only then switch the `reset-demo` job back on. The other way round, the old version could still run it and delete every account.
+3. Check that automatic deploys are on again in Render, and that a new deployment in Vercel goes to the production domain by itself. A rollback can switch both off.
+4. Open sign-ups again when you are ready.
 
 ## Production
 
@@ -184,7 +192,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - The file goes to `NijaTask-backups` in your home folder, outside the project. Check that the printed counts look right, and keep the last few files.
 - **Never commit a backup.** The repository is public. With `--out`, choose a folder outside it (git ignores only `backups/`).
 - Uploaded files are not in the backup, only the references to them.
-- To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs. A restore also brings back accounts that were deleted after the backup was made.
+- To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs. A restore **replaces** the current data: everything newer than the backup is lost, new accounts too. Run `npm run backup` first. It also brings back accounts that were deleted after the backup was made.
 
 > **Note:** backup files are not encrypted and hold all user data (names, emails, tasks).
 > - Don't keep them in synced folders (OneDrive, Dropbox).
