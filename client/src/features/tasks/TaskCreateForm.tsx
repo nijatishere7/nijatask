@@ -3,7 +3,8 @@ import api, { getErrorMessage } from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { defaultDeadlineInput, isoToLocalInput, localInputToIso } from '../../utils/datetime';
 import { DeadlineField } from './DeadlineField';
-import { hintClass, inputClass, labelClass, panelClass, primaryButtonClass } from '../../components/ui';
+import { hintClass, inputClass, labelClass, panelClass, primaryButtonClass, textareaClass } from '../../components/ui';
+import { Select } from '../../components/Select';
 import type { Attachment, MenteeProgress, TaskType, User } from '../../types';
 import { AttachmentPicker } from '../attachments/AttachmentPicker';
 import { useAttachmentDraft } from '../attachments/useAttachmentDraft';
@@ -121,7 +122,7 @@ export function TaskCreateForm({ user, draft, mentees, onCreated }: Props) {
         <div>
           <label htmlFor="task-note" className={labelClass}>Short note / link <span className="font-normal text-muted">(optional)</span></label>
           <textarea id="task-note" rows={2} maxLength={2000} value={shortNote}
-            onChange={(e) => setShortNote(e.target.value)} className={inputClass} />
+            onChange={(e) => setShortNote(e.target.value)} className={textareaClass} />
         </div>
 
         <AttachmentPicker draft={files} id="task-files" label={isMentor ? 'Materials' : 'Files'} />
@@ -129,13 +130,12 @@ export function TaskCreateForm({ user, draft, mentees, onCreated }: Props) {
         {isMentor && (
           <div>
             <label htmlFor="task-type" className={labelClass}>Who is it for?</label>
-            <select id="task-type" value={audience} onChange={(e) => setAudience(e.target.value as Audience)}
-              className={inputClass}>
+            <Select id="task-type" value={audience} onChange={(e) => setAudience(e.target.value as Audience)}>
               <option value="group">All my mentees (group)</option>
               <option value="chosen">Chosen mentees</option>
               <option value="private">One mentee only (private)</option>
               <option value="personal">Just me (personal)</option>
-            </select>
+            </Select>
           </div>
         )}
 
@@ -160,13 +160,12 @@ export function TaskCreateForm({ user, draft, mentees, onCreated }: Props) {
         {type === 'private' && (
           <div>
             <label htmlFor="task-mentee" className={labelClass}>Mentee</label>
-            <select id="task-mentee" required value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}
-              className={inputClass}>
+            <Select id="task-mentee" required value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
               <option value="">Select a mentee</option>
               {mentees.map((m) => (
                 <option key={m.menteeId} value={m.menteeId}>{m.fullName}</option>
               ))}
-            </select>
+            </Select>
             {mentees.length === 0 && <p className="mt-1.5 text-sm text-accent-ink">You have no approved mentees yet.</p>}
           </div>
         )}
@@ -206,15 +205,10 @@ export function TaskCreateForm({ user, draft, mentees, onCreated }: Props) {
 /** Mentor: whether mentees can open their work to each other as examples on a group task */
 export function AllowSharingField({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div>
-      <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
-        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`}
-          className="mt-0.5 h-4 w-4 shrink-0" />
-        Let mentees share their submissions with the group
-      </label>
-      <p id={`${id}-hint`} className={`${hintClass} mt-1 pl-6`}>
-        If a mentee chooses to, group mates can see the work you approved as an example.
-      </p>
-    </div>
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 shrink-0" />
+      Let mentees share their submissions with the group
+    </label>
   );
 }

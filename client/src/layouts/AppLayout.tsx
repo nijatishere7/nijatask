@@ -82,7 +82,7 @@ export function AppLayout() {
       }`}>
         {/* Phone: row 1 is logo + bell, row 2 is the menu; on wide screens everything is on one row */}
         <div className="safe-x max-w-6xl mx-auto py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <NavLink to={PATHS.home} aria-label="NijaTask, home" className="rounded order-1">
+            <NavLink to={PATHS.home} aria-label="Nijatask, home" className="rounded order-1">
               <Wordmark />
             </NavLink>
             <nav className="order-3 basis-full sm:order-2 sm:basis-auto flex items-center gap-1 -mx-1 sm:mx-0" aria-label="Main menu">
@@ -92,7 +92,7 @@ export function AppLayout() {
               <NavLink to={PATHS.group} className={navClass}>
                 <Users className="w-4 h-4" aria-hidden /> My group
                 {user.role === 'mentor' && pendingCount > 0 && (
-                  <span className="nums ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-primary text-on-primary text-xs font-bold inline-flex items-center justify-center">
+                  <span className="nums ml-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-on-primary text-[11px] leading-none font-bold inline-flex items-center justify-center">
                     {pendingCount}
                     <span className="sr-only"> mentee waiting for approval</span>
                   </span>

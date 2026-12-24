@@ -38,10 +38,10 @@ export const readBackup = (data: Buffer): BackupFile => {
   try {
     file = EJSON.parse(gunzipSync(data).toString('utf8'), { relaxed: false }) as BackupFile;
   } catch {
-    throw new Error('Could not read the file: it is not a NijaTask backup or it is corrupted');
+    throw new Error('Could not read the file: it is not a Nijatask backup or it is corrupted');
   }
   if (file?.meta?.app !== 'nijatask' || typeof file.collections !== 'object') {
-    throw new Error('The file is not a NijaTask backup');
+    throw new Error('The file is not a Nijatask backup');
   }
   // canonical parse returns counts as Int32 objects
   for (const k of Object.keys(file.meta.counts)) file.meta.counts[k] = Number(file.meta.counts[k]);

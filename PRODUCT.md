@@ -45,7 +45,7 @@ A small, opinionated tool for mentoring that is also useful alone, not a team su
 
 ## Brand Commitments
 
-- Name: **NijaTask**.
+- Name: **Nijatask**.
 - Visual style: cool off-white background, indigo as the primary colour, amber for attention, soft rounded corners. A dark theme must also be supported.
 - Voice: plain, friendly English in sentence case.
 

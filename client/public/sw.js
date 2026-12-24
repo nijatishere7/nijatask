@@ -1,4 +1,4 @@
-// NijaTask service worker: caches the app shell so the PWA also opens offline.
+// Nijatask service worker: caches the app shell so the PWA also opens offline.
 // It does not touch API or Cloudinary requests (other origins): data always comes from the network.
 // __BUILD_ID__ is replaced with a hash of the files on every build (vite.config.ts): a new deploy removes the old cache.
 const CACHE = 'nijatask-__BUILD_ID__';
@@ -69,7 +69,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   event.waitUntil(
-    // The title does not include the app name: iOS adds "from NijaTask" itself
+    // The title does not include the app name: iOS adds "from Nijatask" itself
     self.registration.showNotification(data.title || 'New notification', {
       body: data.body || '',
       icon: '/icon-192.png',

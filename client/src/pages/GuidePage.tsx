@@ -21,9 +21,9 @@ const Sub = ({ children }: { children: ReactNode }) => <h3 className="pt-1 font-
 // The numbers come from server/src: config/limits.ts, app.ts, models/TaskProgress.ts, services/attachments.ts and routes/tasks.ts
 export function GuidePage() {
   return (
-    <DocLayout title="Guide" subtitle="How to use NijaTask, from the first sign-in">
+    <DocLayout title="Guide" subtitle="How to use Nijatask, from the first sign-in">
       <p>
-        NijaTask is a task list with deadlines. You can use it on your own, or in a group where a mentor gives tasks, mentees hand in their
+        Nijatask is a task list with deadlines. You can use it on your own, or in a group where a mentor gives tasks, mentees hand in their
         work and the mentor reviews it.
       </p>
 
@@ -118,7 +118,7 @@ export function GuidePage() {
       <DocSection id="notifications" title={title('notifications')}>
         <Sub>Install the app</Sub>
         <ul className={docListClass}>
-          <li><b>iPhone and iPad:</b> open the site in Safari, tap Share, then "Add to Home Screen". Then open NijaTask from its new icon.</li>
+          <li><b>iPhone and iPad:</b> open the site in Safari, tap Share, then "Add to Home Screen". Then open Nijatask from its new icon.</li>
           <li><b>Android and computer:</b> in Chrome or Edge, press "Install" on the Profile page, or use "Install app" or "Add to Home screen" in the browser's menu.</li>
         </ul>
         <Sub>Notifications</Sub>
@@ -126,7 +126,7 @@ export function GuidePage() {
           <li>The bell at the top shows new tasks, changed deadlines, submissions, review results, comments and news about your group. If a task is still open 24 hours before its deadline, you get one reminder.</li>
           <li>To get them when the app is closed, press "Turn on notifications" on the Profile page and choose "Allow". Do this on each device.</li>
           <li>On iPhone and iPad this works only in the installed app, from iOS 16.4.</li>
-          <li>Signing out turns them off on that device. If they do not arrive, check that your device's settings allow them for NijaTask or your browser.</li>
+          <li>Signing out turns them off on that device. If they do not arrive, check that your device's settings allow them for Nijatask or your browser.</li>
         </ul>
       </DocSection>
 

@@ -22,7 +22,7 @@ export function AttachmentPicker({ draft, id, label = 'Files' }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <span className="text-sm font-medium" id={`${id}-label`}>
           {label} <span className="font-normal text-muted">(optional)</span>
         </span>
@@ -46,9 +46,9 @@ export function AttachmentPicker({ draft, id, label = 'Files' }: Props) {
               disabled={!draft.canAdd || draft.busy}
               onClick={() => inputRef.current?.click()}
               aria-describedby={hintId}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line-strong px-2.5 py-1 pointer-coarse:min-h-[38px] text-sm font-medium text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Paperclip className="w-4 h-4" aria-hidden /> Add file
+              <Paperclip className="w-3.5 h-3.5" aria-hidden /> Add file
             </button>
           </>
         )}
@@ -56,9 +56,7 @@ export function AttachmentPicker({ draft, id, label = 'Files' }: Props) {
 
       {config && draft.enabled && (
         <p id={hintId} className="text-xs text-muted">
-          Up to {config.maxFiles} files · images (jpg, png) up to {formatBytes(config.limits.image)}, documents (pdf, Word, PowerPoint) up to{' '}
-          {formatBytes(config.limits.raw)}, video (mp4, mov) up to {formatBytes(config.limits.video)} · {formatBytes(config.bytesPerUser)} for all your files
-          together
+          Up to {config.maxFiles} files, {formatBytes(Math.min(config.limits.image, config.limits.raw))} each (videos {formatBytes(config.limits.video)})
         </p>
       )}
 

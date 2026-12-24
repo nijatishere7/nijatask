@@ -986,7 +986,7 @@ describe('Push notifications (Web Push)', () => {
 
     const got = sent.find((x) => x.endpoint === fcm('pa'));
     assert.ok(got, 'push was not sent');
-    // The title says what happened and does not repeat the app name (iOS adds "from NijaTask")
+    // The title says what happened and does not repeat the app name (iOS adds "from Nijatask")
     assert.equal(got.msg.title, 'New group task');
     assert.equal(got.msg.body, '"Esse yaz"');
     assert.equal(got.msg.url, `/?task=${t.body._id}`);
@@ -1017,7 +1017,7 @@ describe('Push notifications (Web Push)', () => {
     assert.equal((await api('POST', `/tasks/${t.body._id}/comments`, { text: 'I have a question' }, s.pa.token)).status, 201);
     assert.deepEqual(await last(fcm('pm'), ++m), { title: 'New comment', body: 'Mentee Pa · "Plan": I have a question', url: `/?task=${t.body._id}` });
 
-    assert.ok(sent.every((x) => !x.msg.title.includes('NijaTask')));
+    assert.ok(sent.every((x) => !x.msg.title.includes('Nijatask')));
   });
 
   test('when another account signs in on the same browser, the subscription moves to it; deleting removes only your own subscription', async () => {
@@ -1087,7 +1087,7 @@ describe('Backup', () => {
   });
 
   test('a corrupted file is rejected', () => {
-    assert.throws(() => readBackup(Buffer.from('hello')), /NijaTask backup/);
+    assert.throws(() => readBackup(Buffer.from('hello')), /Nijatask backup/);
   });
 });
 

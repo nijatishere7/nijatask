@@ -39,7 +39,7 @@ export const databaseFull = cached(
 
 /** Call before adding a task, a comment or a submission. Reading, reviewing, editing, leaving and deleting always work. */
 export const refuseWhenFull = async (): Promise<void> => {
-  if (await databaseFull()) throw new HttpError(503, 'NijaTask is full right now. Please try again later.');
+  if (await databaseFull()) throw new HttpError(503, 'Nijatask is full right now. Please try again later.');
 };
 
 /** Whether the file storage allowance, shared by all users, is too used up to take new files */

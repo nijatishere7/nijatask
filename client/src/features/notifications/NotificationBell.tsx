@@ -148,7 +148,7 @@ export function NotificationBell() {
       >
         <Bell className="w-5 h-5" />
         {data.unreadCount > 0 && (
-          <span className="nums absolute top-0.5 right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-accent text-on-accent text-xs leading-none font-bold inline-flex items-center justify-center ring-2 ring-surface">
+          <span className="nums absolute top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-[11px] leading-none font-bold inline-flex items-center justify-center ring-2 ring-surface">
             {badge}
           </span>
         )}

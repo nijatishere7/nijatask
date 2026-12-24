@@ -31,7 +31,7 @@ export function DocLayout({ title, subtitle, children }: { title: string; subtit
     <div className="min-h-dvh bg-ground text-ink flex flex-col items-center gap-5 sm:gap-6 px-4 py-6 sm:py-10 safe-x">
       {/* On a long page the way back is at the top too, not only at the end */}
       <div className="w-full max-w-2xl flex items-center justify-between gap-3">
-        <Link to={back} state={state} aria-label="NijaTask home" className="rounded">
+        <Link to={back} state={state} aria-label="Nijatask home" className="rounded">
           <Wordmark className="text-xl sm:text-2xl" />
         </Link>
         <Link to={back} state={state} className={`inline-flex items-center gap-1 text-sm pointer-coarse:py-3 pointer-coarse:-my-3 ${linkClass}`}>

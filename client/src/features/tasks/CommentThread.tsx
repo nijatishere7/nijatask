@@ -66,7 +66,7 @@ export function CommentThread({ taskId, menteeId, menteeName, viewer, comments, 
         <MessageSquare className="w-4 h-4" aria-hidden />
         Comments <span className="nums">({comments.length})</span>
         {unread > 0 && !open && (
-          <span className="nums absolute -top-2 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[11px] font-semibold leading-[18px] text-center ring-2 ring-surface">
+          <span className="nums absolute -top-2 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-[11px] font-semibold leading-4 text-center ring-2 ring-surface">
             {unread > 9 ? '9+' : unread}
             <span className="sr-only"> new comment</span>
           </span>
@@ -95,8 +95,8 @@ export function CommentThread({ taskId, menteeId, menteeName, viewer, comments, 
           >
             <label htmlFor={`${id}-input`} className="sr-only">Write a comment</label>
             <textarea id={`${id}-input`} rows={1} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-              placeholder={viewer === 'mentee' ? 'Write your comment' : 'Add your comment'} className={inputClass} />
-            <button type="submit" disabled={sending || !text.trim()} className={`shrink-0 self-stretch ${smallPrimaryButtonClass}`} aria-label="Send comment">
+              placeholder={viewer === 'mentee' ? 'Write your comment' : 'Add your comment'} className={`${inputClass} field-sizing-content`} />
+            <button type="submit" disabled={sending || !text.trim()} className={`h-[42px] pointer-coarse:h-11 shrink-0 ${smallPrimaryButtonClass}`} aria-label="Send comment">
               <Send className="w-3.5 h-3.5" aria-hidden />
             </button>
           </form>

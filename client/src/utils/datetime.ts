@@ -39,6 +39,13 @@ export const formatLocalDate = (date: string): string => {
   return `${weekdayFmt.format(local)}, ${dayFmt.format(local)} ${longMonthFmt.format(local)} ${yearFmt.format(local)}`;
 };
 
+/** E.g. "Fri, 11 Dec 2026", for narrow fields (from a local "YYYY-MM-DD" date) */
+export const formatShortDate = (date: string): string => {
+  const [y, m, d] = date.split('-').map(Number);
+  const local = new Date(y, m - 1, d);
+  return `${weekdayFmt.format(local).slice(0, 3)}, ${dayFmt.format(local)} ${shortMonth(local)} ${yearFmt.format(local)}`;
+};
+
 /** Default deadline for a new task: tomorrow 23:59 (local time, form format) */
 export const defaultDeadlineInput = (): string => {
   const d = new Date();

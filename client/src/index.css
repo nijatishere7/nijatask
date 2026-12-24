@@ -3,7 +3,7 @@
    Azerbaijani needs latin + latin-ext */
 @import "@fontsource-variable/inter/wght.css";
 
-/* NijaTask palette: light grey ground, white cards, near-black primary. Colour is kept for status: muted green (approved, done),
+/* Nijatask palette: light grey ground, white cards, near-black primary. Colour is kept for status: muted green (approved, done),
    amber (needs attention) and red (overdue, destructive). Light only, whatever the OS setting. */
 :root {
   color-scheme: light;
@@ -85,6 +85,10 @@
     /* An element wider than the screen must not scroll the page sideways; clip (not hidden) does not break the sticky header */
     overflow-x: clip;
     max-width: 100%;
+  }
+  /* The page must not scroll behind an open confirmation dialog */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
   /* No visible scrollbar anywhere (the page and inner lists still scroll with a finger/wheel) */
   * {

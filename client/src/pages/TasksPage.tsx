@@ -291,7 +291,7 @@ export function TasksPage() {
                       filter === value ? 'bg-raised text-primary-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-muted hover:text-ink'
                     }`}
                   >
-                    {label} <span className="nums font-normal">{countOf(value)}</span>
+                    {label} <span className="nums text-xs font-normal">{countOf(value)}</span>
                   </button>
                 ))}
               </div>
@@ -415,7 +415,7 @@ export function TasksPage() {
           )}
         </section>
 
-        <div id="task-create" className={`${createOpen ? 'order-0' : 'hidden'} lg:block lg:order-1 lg:sticky lg:top-20`}>
+        <div id="task-create" className={`${createOpen ? 'order-0' : 'hidden'} lg:block lg:order-1`}>
           <TaskCreateForm key={draft?.key} draft={draft} user={user} mentees={menteesProgress}
             onCreated={() => {
               setDraft(null);

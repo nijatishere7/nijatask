@@ -36,7 +36,7 @@ export const pusher = {
 };
 
 /**
- * Push title: says what happened. The app name is not in the title, because iOS adds "from NijaTask" itself,
+ * Push title: says what happened. The app name is not in the title, because iOS adds "from Nijatask" itself,
  * and other systems show the app name/icon separately anyway.
  */
 export const PUSH_TITLES: Record<NotificationType, string> = {

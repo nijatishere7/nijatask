@@ -3,13 +3,13 @@ import { DocLayout, DocLink, DocSection, docListClass } from '../components/DocL
 import { linkClass } from '../components/ui';
 import { PATHS } from '../routes/paths';
 
-const UPDATED = '24 December 2026';
+const UPDATED = '25 December 2026';
 
 export function PrivacyPage() {
   return (
     <DocLayout title="Privacy notice" subtitle={`Last updated: ${UPDATED}`}>
       <p>
-        NijaTask is a free task tracker, built as a portfolio project. This page says what it stores about you, who can see it and how to
+        Nijatask is a free task tracker, built as a portfolio project. This page says what it stores about you, who can see it and how to
         delete it. Your data is used only to run the app. It is not sold, and there are no ads and no analytics.
       </p>
 
@@ -44,7 +44,7 @@ export function PrivacyPage() {
           <li><b>When you are in the group:</b> your mentor also sees your progress, submissions, files and comments on the tasks they gave you. They do not see your personal tasks.</li>
           <li><b>If you are a mentor:</b> signed-in people who have your group code or invite link see your name. Your mentees see your name and the tasks, files, feedback and comments you give them.</li>
           <li><b>Other mentees:</b> they see nothing of your work, unless you share it (see below).</li>
-          <li><b>The person running NijaTask:</b> can look at everything that is stored, to keep the app working, answer requests and stop abuse. They can also move a mentee to another mentor, who then sees the name and email without a request.</li>
+          <li><b>The person running Nijatask:</b> can look at everything that is stored, to keep the app working, answer requests and stop abuse. They can also move a mentee to another mentor, who then sees the name and email without a request.</li>
         </ul>
       </DocSection>
 
@@ -99,7 +99,7 @@ export function PrivacyPage() {
         <ul className={docListClass}>
           <li><b>What is deleted:</b> your account, your personal tasks, private tasks given to you, your submissions, comments and files, your notifications, notifications to others about what you did, and your push addresses.</li>
           <li><b>If you are a mentor:</b> your group is closed first. Its group and private tasks are deleted for everyone, with all submissions, comments and files. Your mentees keep their accounts and personal tasks. They are told that their mentor closed the group.</li>
-          <li><b>What stays:</b> if a mentor picked you by name for a group task, that task keeps an ID number that no longer leads to anyone. What other people wrote about you in their own tasks, or downloaded, stays with them. The person running NijaTask makes backups of the database. Older copies still hold your data until they are deleted.</li>
+          <li><b>What stays:</b> if a mentor picked you by name for a group task, that task keeps an ID number that no longer leads to anyone. What other people wrote about you in their own tasks, or downloaded, stays with them. The person running Nijatask makes backups of the database. Older copies still hold your data until they are deleted.</li>
           <li>If your account was deactivated, you cannot sign in to delete it. Get in touch instead (see below).</li>
         </ul>
       </DocSection>
@@ -116,10 +116,6 @@ export function PrivacyPage() {
           The connection to the app is encrypted (HTTPS). Files have no public address: the app hands out links only to people who may see the
           file, and each link stops working after 2 hours at most.
         </p>
-      </DocSection>
-
-      <DocSection title="Age">
-        <p>NijaTask is for people who are 16 or older.</p>
       </DocSection>
 
       <DocSection title="Your choices and contact">

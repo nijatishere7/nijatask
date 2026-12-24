@@ -2,6 +2,8 @@
 export const panelClass = 'bg-surface border border-line rounded-xl';
 export const inputClass =
   'w-full min-w-0 px-3 py-2.5 rounded-lg bg-surface border border-line-strong text-sm text-ink placeholder:text-muted focus:border-primary-ink transition-colors pointer-coarse:min-h-11';
+/** Several lines: at least two rows high, grows with the text (older browsers keep the two rows) */
+export const textareaClass = `${inputClass} field-sizing-content min-h-16!`;
 export const labelClass = 'block text-sm font-medium text-ink mb-1.5';
 export const hintClass = 'text-sm text-muted';
 
