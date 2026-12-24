@@ -18,7 +18,7 @@ interface LayoutContext {
 export const useLayoutContext = () => useOutletContext<LayoutContext>();
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex items-center gap-1.5 px-3 py-2 pointer-coarse:min-h-11 rounded-lg text-sm font-medium transition-colors ${
+  `inline-flex items-center gap-1.5 px-3 max-[359px]:px-2 py-2 pointer-coarse:min-h-11 rounded-lg text-sm max-[359px]:text-xs font-medium transition-colors ${
     isActive ? 'bg-primary-soft text-primary-ink' : 'text-muted hover:text-ink hover:bg-surface-2'
   }`;
 
@@ -73,7 +73,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh bg-ground text-ink">
       {user.isDemo && (
-        <div role="note" className="bg-accent-soft text-accent-ink border-b border-accent/40 text-xs sm:text-sm text-center px-3 py-1.5">
+        <div role="note" className="bg-primary-soft text-primary-ink border-b border-line text-xs sm:text-sm text-center px-3 py-1.5">
           Demo account — shared with other visitors, data resets every 24 hours.
         </div>
       )}
@@ -92,7 +92,7 @@ export function AppLayout() {
               <NavLink to={PATHS.group} className={navClass}>
                 <Users className="w-4 h-4" aria-hidden /> My group
                 {user.role === 'mentor' && pendingCount > 0 && (
-                  <span className="nums ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-xs font-bold inline-flex items-center justify-center">
+                  <span className="nums ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-primary text-on-primary text-xs font-bold inline-flex items-center justify-center">
                     {pendingCount}
                     <span className="sr-only"> mentee waiting for approval</span>
                   </span>

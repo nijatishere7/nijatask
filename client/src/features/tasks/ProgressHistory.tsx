@@ -31,7 +31,7 @@ export function ProgressHistory({ history }: { history: HistoryEntry[] }) {
         <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (
-        <ol className="mt-2 space-y-2 border-l border-line ml-2 pl-4">
+        <ol className="mt-2 space-y-2 border-l border-divider ml-2 pl-4">
           {[...history].reverse().map((h, i) => (
             <li key={`${h.at}-${i}`} className="relative text-sm">
               <span className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-surface ${DOT[h.action]}`} aria-hidden />

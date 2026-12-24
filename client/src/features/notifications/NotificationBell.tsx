@@ -161,7 +161,7 @@ export function NotificationBell() {
           // On phones the area around the panel is dimmed so it does not blend with the page behind (tapping outside closes the panel)
           className="absolute top-full inset-x-4 mt-2 sm:inset-x-auto sm:right-0 sm:w-96 bg-surface border border-line rounded-xl shadow-[0_16px_40px_-12px_rgb(0_0_0/0.3)] max-sm:shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)] overflow-hidden z-30"
         >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-line">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-divider">
             <h2 className="text-sm font-semibold">Notifications</h2>
             {data.unreadCount > 0 && (
               <button
@@ -177,7 +177,7 @@ export function NotificationBell() {
           {data.items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted">No notifications yet</p>
           ) : (
-            <ul className="max-h-[min(28rem,calc(100dvh-11rem))] overflow-y-auto overscroll-contain divide-y divide-line">
+            <ul className="max-h-[min(28rem,calc(100dvh-11rem))] overflow-y-auto overscroll-contain divide-y divide-divider">
               {data.items.map((n) => {
                 const { Icon, tone } = ICON[n.type] ?? FALLBACK_ICON;
                 return (
@@ -199,7 +199,7 @@ export function NotificationBell() {
                           {!n.read && <span className="sr-only">Unread: </span>}
                           {n.text}
                         </span>
-                        <span className="block text-xs text-muted mt-0.5">{formatRelative(n.createdAt, now)}</span>
+                        <span className="nums block text-xs text-muted mt-0.5">{formatRelative(n.createdAt, now)}</span>
                       </span>
                     </button>
                   </li>

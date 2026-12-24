@@ -71,7 +71,7 @@ export function MenteeRow({ mentee: m, onRemoved }: { mentee: MenteeProgress; on
             <span className="sr-only">: view their tasks</span>
           </span>
           <span className="flex items-center gap-3">
-            <span className="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden" role="progressbar"
+            <span className="flex-1 h-2 rounded-full bg-divider overflow-hidden" role="progressbar"
               aria-valuenow={m.completionRate} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.fullName}: progress`}>
               <span className="block h-full rounded-full bg-primary" style={{ width: `${m.completionRate}%` }} />
             </span>

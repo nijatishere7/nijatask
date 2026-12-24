@@ -106,7 +106,7 @@ export function WelcomePage() {
       )}
 
       {demo && (
-        <section aria-labelledby="demo-heading" className="mt-3 pt-5 border-t border-line">
+        <section aria-labelledby="demo-heading" className="mt-3 pt-5 border-t border-divider">
           <h2 id="demo-heading" className="text-sm font-semibold">Try the demo</h2>
           <p className={`${hintClass} mt-1 mb-3`}>No sign-up needed. The demo accounts are shared and reset every 24 hours.</p>
           <div className="grid grid-cols-2 gap-2">

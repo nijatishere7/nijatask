@@ -46,7 +46,7 @@ export function StatsCards({ tasks, user, now, archivedCount = 0, section, onSec
             <b className="text-ink font-semibold">{done}</b> / {total} done · {percent}%
           </span>
         </div>
-        <div className="mt-2 h-2 rounded-full bg-surface-2 overflow-hidden" role="progressbar"
+        <div className="mt-2 h-2 rounded-full bg-divider overflow-hidden" role="progressbar"
           aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Overall progress">
           <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out" style={{ width: `${percent}%` }} />
         </div>

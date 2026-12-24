@@ -193,9 +193,9 @@ export function TaskCard({ task, user, now, onChanged, highlighted, mentees = []
           )}
 
           {user.role === 'mentor' && !isPersonal && rows.length > 0 && (
-            <div className="mt-4 border-t border-line">
+            <div className="mt-4 border-t border-divider">
               {shownRows.length > 0 && (
-                <div className="divide-y divide-line">
+                <div className="divide-y divide-divider">
                   {shownRows.map((a) => (
                     <ReviewRow key={a.mentee._id} task={task} assignee={a} run={run} />
                   ))}
@@ -203,7 +203,7 @@ export function TaskCard({ task, user, now, onChanged, highlighted, mentees = []
               )}
               {collapsible && (hiddenCount > 0 || showAllRows) && (
                 <button type="button" onClick={() => setShowAllRows((v) => !v)} aria-expanded={showAllRows}
-                  className={`mt-2 inline-flex items-center gap-1.5 rounded py-1 text-sm font-medium text-muted hover:text-ink ${tapAreaClass}`}>
+                  className={`nums mt-2 inline-flex items-center gap-1.5 rounded py-1 text-sm font-medium text-muted hover:text-ink ${tapAreaClass}`}>
                   <ChevronDown className={`w-4 h-4 transition-transform ${showAllRows ? 'rotate-180' : ''}`} aria-hidden />
                   {showAllRows ? 'Only those awaiting review' : `${shownRows.length > 0 ? 'Other mentees' : 'Mentees'} (${hiddenCount})`}
                 </button>
@@ -213,7 +213,7 @@ export function TaskCard({ task, user, now, onChanged, highlighted, mentees = []
         </>
       )}
 
-      <div className="mt-4 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+      <div className="mt-4 pt-3 border-t border-divider flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         {/* The text is in a single span: it does not split into columns on narrow screens, it wraps like a normal line */}
         <span className={`inline-flex items-start gap-1.5 ${isOverdue ? 'text-danger-ink font-medium' : ''}`}>
           <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />

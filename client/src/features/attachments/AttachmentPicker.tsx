@@ -112,7 +112,7 @@ function PickerRow({ item, disabled, onRemove, onCancel }: { item: DraftItem; di
         </span>
         {item.source === 'new' && item.state === 'uploading' && (
           <span className="mt-1 flex items-center gap-2">
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={`Uploading ${name}`}
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider" role="progressbar" aria-label={`Uploading ${name}`}
               aria-valuenow={item.progress} aria-valuemin={0} aria-valuemax={100}>
               <span className="block h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${item.progress}%` }} />
             </span>
