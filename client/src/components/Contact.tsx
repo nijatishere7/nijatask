@@ -11,7 +11,7 @@ export function Contact() {
       ) : (
         <>Open an issue in the {repository}.</>
       )}{' '}
-      Everyone can read what is written there, so leave personal details out.
+      Issues on GitHub are public, so leave personal details out of them.
     </p>
   );
 }
