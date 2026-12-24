@@ -75,8 +75,8 @@ export function MenteeProgressPanel({ task, progress, now, run }: Props) {
   return (
     <div className="mt-4 space-y-3">
       {progress.status === 'done' && (
-        <div className={`${box} bg-primary-soft border-primary-ink/25`}>
-          <p className="inline-flex items-center gap-1.5 font-medium text-primary-ink">
+        <div className={`${box} bg-success-soft border-success/40`}>
+          <p className="inline-flex items-center gap-1.5 font-medium text-success-ink">
             <CheckCircle2 className="w-4 h-4" aria-hidden /> Your mentor approved your work
           </p>
           {progress.mentorFeedback && (

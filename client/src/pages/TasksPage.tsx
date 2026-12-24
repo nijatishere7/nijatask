@@ -287,7 +287,7 @@ export function TasksPage() {
                         { replace: true }
                       )
                     }
-                    className={`min-w-0 px-1 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
+                    className={`min-w-0 px-1 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-sm max-[359px]:text-xs font-medium whitespace-nowrap transition-colors ${
                       filter === value ? 'bg-raised text-primary-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-muted hover:text-ink'
                     }`}
                   >
@@ -317,7 +317,7 @@ export function TasksPage() {
           {menteeId && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-soft px-3.5 py-2.5 text-sm">
               <span>
-                <span className="text-muted">Mentee: </span>
+                <span>Mentee: </span>
                 <b className="text-primary-ink">{mentee?.fullName ?? 'Mentee not found'}</b>
               </span>
               <button type="button" onClick={clearMentee} className={smallSecondaryButtonClass}>
@@ -329,7 +329,7 @@ export function TasksPage() {
           {section && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-soft px-3.5 py-2.5 text-sm">
               <span>
-                <span className="text-muted">Only: </span>
+                <span>Only: </span>
                 <b className="text-primary-ink">{SECTION_LABEL[section]}</b>
               </span>
               <button type="button" onClick={() => setSection(null)} className={smallSecondaryButtonClass}>
@@ -381,7 +381,7 @@ export function TasksPage() {
                   <details key={bucket} className="group" open={forced || (openState[bucket] ?? bucket !== 'done')}
                     onToggle={(e) => !forced && saveOpen(bucket, e.currentTarget.open)}>
                     <summary
-                      className={`-mx-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold hover:bg-surface-2 transition-colors [&::-webkit-details-marker]:hidden ${
+                      className={`-mx-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold hover:bg-primary-soft transition-colors [&::-webkit-details-marker]:hidden ${
                         bucket === 'overdue' ? 'text-danger-ink' : bucket === 'review' ? 'text-accent-ink' : 'text-muted hover:text-ink'
                       }`}>
                       <ChevronDown className="w-4 h-4 transition-transform -rotate-90 group-open:rotate-0" aria-hidden />
@@ -397,7 +397,7 @@ export function TasksPage() {
           {!loading && !section && archivedCount > 0 && (
             <details key={membership} className="group" open={needle !== '' && archive !== null ? true : undefined}
               onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && archive === null && loadArchive()}>
-              <summary className="-mx-2 flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold text-muted hover:text-ink hover:bg-surface-2 transition-colors [&::-webkit-details-marker]:hidden">
+              <summary className="-mx-2 flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold text-muted hover:text-ink hover:bg-primary-soft transition-colors [&::-webkit-details-marker]:hidden">
                 <ChevronDown className="w-4 h-4 transition-transform -rotate-90 group-open:rotate-0" aria-hidden />
                 Archive <span className="nums font-normal">({archivedCount})</span>
                 <span className="font-normal">· completed more than 14 days ago</span>

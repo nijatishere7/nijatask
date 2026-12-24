@@ -118,7 +118,7 @@ export function MentorPanel({ onMembersChanged }: { onMembersChanged: () => void
               {user.inviteCode}
             </code>
             <button type="button" onClick={() => copy('code', user.inviteCode!)} title="Copy code" aria-label="Copy code" className={iconButtonClass}>
-              {copied === 'code' ? <Check className="w-4 h-4 text-primary-ink" /> : <Copy className="w-4 h-4" />}
+              {copied === 'code' ? <Check className="w-4 h-4 text-success-ink" /> : <Copy className="w-4 h-4" />}
             </button>
             {!user.isDemo && (
               <>
@@ -137,11 +137,11 @@ export function MentorPanel({ onMembersChanged }: { onMembersChanged: () => void
       </div>
 
       {mentees.pending.length > 0 && (
-        <div className="rounded-lg bg-accent-soft p-4">
-          <h3 className="text-sm font-semibold text-accent-ink">
+        <div className="rounded-lg bg-surface-2 border border-line p-4">
+          <h3 className="text-sm font-semibold text-ink">
             Waiting for approval <span className="nums">({mentees.pending.length})</span>
           </h3>
-          <ul className="mt-2 divide-y divide-accent/20">
+          <ul className="mt-2 divide-y divide-line">
             {mentees.pending.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <div className="min-w-0">
@@ -163,7 +163,7 @@ export function MentorPanel({ onMembersChanged }: { onMembersChanged: () => void
       )}
 
       {!user.isDemo && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-4">
           <p className={hintClass}>
             {user.inviteCode ? 'If you no longer need the group, you can close it.' : 'Close the group again to finish.'}
           </p>

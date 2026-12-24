@@ -8,13 +8,13 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   done: 'Done',
 };
 
-// Green = progressing/approved, amber = needs attention (in review, changes requested). Rust red is only for late/delete
+// Green = approved/done, amber = needs attention (in review, changes requested), neutral = the rest. Red is only for late/delete
 export const STATUS_CLASS: Record<TaskStatus, string> = {
   todo: 'bg-surface-2 border-line-strong text-muted',
   in_progress: 'bg-surface border-primary-ink/40 text-primary-ink',
   submitted: 'bg-accent-soft border-accent/50 text-accent-ink',
   changes_requested: 'bg-surface border-accent/70 text-accent-ink',
-  done: 'bg-primary-soft border-primary-ink/30 text-primary-ink',
+  done: 'bg-success-soft border-success/40 text-success-ink',
 };
 
 /** On a mentor-assigned task, "done" means the mentor approved it */

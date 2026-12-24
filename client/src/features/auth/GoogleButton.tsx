@@ -110,7 +110,7 @@ export function GoogleButton({ clientId, disabled, onCredential, placeholder, pr
       if (width === 0 || width === drawnWidth) return;
       drawnWidth = width;
       parent.replaceChildren();
-      google.renderButton(parent, { theme: dark ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', locale: 'en', width });
+      google.renderButton(parent, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'en', width });
     };
     draw();
     const observer = new ResizeObserver(() => {

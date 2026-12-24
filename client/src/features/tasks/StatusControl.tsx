@@ -11,11 +11,11 @@ const ICON: Record<TaskStatus, LucideIcon> = {
   done: CheckCircle2,
 };
 
-/** Icon colour in the selected segment: in progress and done are green, to do is neutral */
+/** Icon colour in the selected segment: done is green, the others are neutral */
 const ACTIVE_ICON: Partial<Record<TaskStatus, string>> = {
   todo: 'text-muted',
   in_progress: 'text-primary-ink',
-  done: 'text-primary-ink',
+  done: 'text-success-ink',
 };
 
 /** Status switch: segmented buttons like the task filters. PATCH /status is sent on press */

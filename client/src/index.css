@@ -1,62 +1,49 @@
 @import "tailwindcss";
+/* Inter, served from our own domain (the CSP allows no other). Browsers download only the letter sets a page uses;
+   Azerbaijani needs latin + latin-ext */
+@import "@fontsource-variable/inter/wght.css";
 
-/* NijaTask palette: cool off-white ground, indigo primary (progress, approved), amber accent (needs attention), red danger (overdue, destructive). Dark theme follows the OS setting. */
+/* NijaTask palette: light grey ground, white cards, near-black primary. Colour is kept for status: muted green (approved, done),
+   amber (needs attention) and red (overdue, destructive). Light only, whatever the OS setting. */
 :root {
   color-scheme: light;
-  --c-ground: #f6f7fb;
+  --c-ground: #ebedf1;
   --c-surface: #ffffff;
-  --c-surface-2: #eef0f7;
+  --c-surface-2: #ebedf1;
   --c-raised: #ffffff;
-  --c-line: #d9dcea;
-  --c-line-strong: #b7bcd3;
-  --c-ink: #161a2e;
-  --c-muted: #52587a;
-  --c-primary: #4338ca;
-  --c-primary-hover: #3730a3;
-  --c-primary-ink: #4338ca;
-  --c-primary-soft: #e7e8fb;
+  /* Card borders; --c-divider is for lines inside a card */
+  --c-line: #acadb1;
+  --c-divider: #d4d8df;
+  /* Field and button outlines: darker than #acadb1, which is only 2.24:1 on white */
+  --c-line-strong: #858689;
+  --c-ink: #080808;
+  /* One step darker than #706f70, which is only 4.27:1 on the ground */
+  --c-muted: #656466;
+  --c-primary: #353536;
+  --c-primary-hover: #080808;
+  --c-primary-ink: #353536;
+  --c-primary-soft: #d4d8df;
   --c-on-primary: #ffffff;
+  --c-success: #4f7a5c;
+  --c-success-ink: #2f5d41;
+  --c-success-soft: #e4efe7;
   --c-on-accent: #2a1705;
-  --c-accent: #d97706;
-  --c-accent-ink: #92400e;
-  --c-accent-soft: #fdf0d8;
-  --c-danger: #b42318;
-  --c-danger-ink: #9a1c12;
-  --c-danger-soft: #fdecea;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --c-ground: #0f1120;
-    --c-surface: #161a2c;
-    --c-surface-2: #1d2238;
-    --c-raised: #2a3050;
-    --c-line: #2a3048;
-    --c-line-strong: #3d4566;
-    --c-ink: #e7e9f5;
-    --c-muted: #a3a9c7;
-    --c-primary: #5b54e6;
-    --c-primary-hover: #6761eb;
-    --c-primary-ink: #b1adff;
-    --c-primary-soft: #23234a;
-    --c-on-primary: #ffffff;
-    --c-on-accent: #2a1705;
-    --c-accent: #f0a43a;
-    --c-accent-ink: #f5bf72;
-    --c-accent-soft: #3a2a14;
-    --c-danger: #c0392b;
-    --c-danger-ink: #f2918a;
-    --c-danger-soft: #3a1d1a;
-  }
+  --c-accent: #b98232;
+  --c-accent-ink: #744811;
+  --c-accent-soft: #f6ecda;
+  --c-danger: #a9443b;
+  --c-danger-ink: #8c2f27;
+  --c-danger-soft: #f7e6e4;
 }
 
 @theme inline {
+  --font-sans: "Inter Variable", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --color-ground: var(--c-ground);
   --color-surface: var(--c-surface);
   --color-surface-2: var(--c-surface-2);
   --color-raised: var(--c-raised);
   --color-line: var(--c-line);
+  --color-divider: var(--c-divider);
   --color-line-strong: var(--c-line-strong);
   --color-ink: var(--c-ink);
   --color-muted: var(--c-muted);
@@ -65,6 +52,9 @@
   --color-primary-ink: var(--c-primary-ink);
   --color-primary-soft: var(--c-primary-soft);
   --color-on-primary: var(--c-on-primary);
+  --color-success: var(--c-success);
+  --color-success-ink: var(--c-success-ink);
+  --color-success-soft: var(--c-success-soft);
   --color-on-accent: var(--c-on-accent);
   --color-accent: var(--c-accent);
   --color-accent-ink: var(--c-accent-ink);
@@ -84,7 +74,6 @@
     /* Pages paint bg-ground themselves; the html colour only shows in the overscroll area: keep it the same as the header so no gap is noticeable */
     background: var(--c-surface);
     color: var(--c-ink);
-    font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     accent-color: var(--c-primary);
     caret-color: var(--c-primary-ink);
@@ -106,7 +95,7 @@
     display: none;
   }
   ::selection {
-    background: var(--c-accent-soft);
+    background: var(--c-divider);
     color: var(--c-ink);
   }
   :focus-visible {

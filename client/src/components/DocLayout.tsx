@@ -42,7 +42,7 @@ export function DocLayout({ title, subtitle, children }: { title: string; subtit
         <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="text-sm text-muted mt-1.5">{subtitle}</p>}
         <div className="mt-6 space-y-7 text-sm leading-relaxed text-ink [&_p]:max-w-[65ch]">{children}</div>
-        <p className="mt-8 pt-5 border-t border-line text-sm text-muted">
+        <p className="mt-8 pt-5 border-t border-divider text-sm text-muted">
           <Link to={back} state={state} className={linkClass}>
             {user ? 'Back to tasks' : 'Back to sign in'}
           </Link>

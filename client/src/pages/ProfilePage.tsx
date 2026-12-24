@@ -24,7 +24,7 @@ export function ProfilePage() {
             <EditName key={user.fullName} />
           </div>
         )}
-        <dl className="text-sm divide-y divide-line">
+        <dl className="text-sm divide-y divide-divider">
           {user.isDemo && <Row label="Full name" value={user.fullName} />}
           <Row label="Email" value={user.email} />
           {(user.role === 'mentor' || inMentorsGroup) && <Row label="Role" value={user.role === 'mentor' ? 'Mentor' : 'Mentee'} />}
@@ -32,7 +32,7 @@ export function ProfilePage() {
           {user.role === 'mentor' && <Row label="Group code" value={user.inviteCode ?? '—'} mono />}
         </dl>
         {!user.isDemo && <p className={`${hintClass} mt-2`}>Your email comes from your Google account.</p>}
-        <ul className="mt-4 border-t border-line divide-y divide-line text-sm">
+        <ul className="mt-4 border-t border-divider divide-y divide-divider text-sm">
           <DocLink to={PATHS.privacy} Icon={ShieldCheck} title="Privacy notice" hint="What is stored and who can see it" />
           <DocLink to={PATHS.terms} Icon={ScrollText} title="Terms" hint="The rules for using the app" />
           <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the app" />

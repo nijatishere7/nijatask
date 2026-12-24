@@ -141,12 +141,12 @@ export function DeadlineField({ id, label, value, onChange, minDate }: Props) {
       <div ref={boxRef} className="relative">
         <button ref={triggerRef} id={id} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
           aria-labelledby={`${id}-label ${id}`} onClick={toggle}
-          className={`w-full min-w-0 flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-surface border text-sm text-left cursor-pointer transition-colors hover:border-primary-ink ${open ? 'border-primary-ink' : 'border-line-strong'
+          className={`w-full min-w-0 flex items-center gap-2 px-3 py-2.5 rounded-lg bg-surface border text-sm text-left cursor-pointer transition-colors hover:border-primary-ink ${open ? 'border-primary-ink' : 'border-line-strong'
             }`}>
           <CalendarDays className="w-4 h-4 shrink-0 text-primary-ink" aria-hidden />
-          <span className={`min-w-0 truncate ${date ? 'text-ink' : 'text-muted'}`}>{date ? formatLocalDate(date) : 'Pick a date'}</span>
+          <span className={`nums min-w-0 tracking-tight ${date ? 'text-ink' : 'text-muted'}`}>{date ? formatLocalDate(date) : 'Pick a date'}</span>
           <span className="ml-auto flex items-center gap-2 shrink-0">
-            <span className="nums font-semibold text-ink border-l border-line pl-2.5">{time}</span>
+            <span className="nums font-semibold text-ink border-l border-divider pl-2.5">{time}</span>
             <ChevronDown className={`w-4 h-4 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
           </span>
         </button>
@@ -206,7 +206,7 @@ export function DeadlineField({ id, label, value, onChange, minDate }: Props) {
                 <button type="button" onClick={() => setStep('date')}
                   className="-ml-1 mb-3 inline-flex max-w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm font-semibold text-ink hover:bg-surface-2 cursor-pointer">
                   <ArrowLeft className="w-4 h-4 shrink-0 text-muted" aria-hidden />
-                  <span className="truncate">{formatLocalDate(date)}</span>
+                  <span className="nums truncate">{formatLocalDate(date)}</span>
                   <span className="sr-only">: change the day</span>
                 </button>
 
@@ -230,7 +230,7 @@ export function DeadlineField({ id, label, value, onChange, minDate }: Props) {
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-line">
+                <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-divider">
                   <span className="nums text-sm font-semibold text-ink" aria-live="polite">{time}</span>
                   <button type="button" onClick={close}
                     className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-hover cursor-pointer">

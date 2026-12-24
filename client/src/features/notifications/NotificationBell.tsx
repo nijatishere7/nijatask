@@ -25,14 +25,15 @@ import type { AppNotification, NotificationList, NotificationType } from '../../
 
 const POLL_MS = 60_000;
 
-// Green = information, amber = needs attention, grey = leaving the group/rejection
-const GREEN = 'bg-primary-soft text-primary-ink';
+// Green = approved, neutral = information, amber = needs attention, grey = leaving the group/rejection
+const GREEN = 'bg-success-soft text-success-ink';
+const INFO = 'bg-primary-soft text-primary-ink';
 const AMBER = 'bg-accent-soft text-accent-ink';
 const GREY = 'bg-surface-2 text-muted';
 
 const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
-  task_assigned: { Icon: ClipboardList, tone: GREEN },
-  deadline_changed: { Icon: CalendarClock, tone: GREEN },
+  task_assigned: { Icon: ClipboardList, tone: INFO },
+  deadline_changed: { Icon: CalendarClock, tone: INFO },
   deadline_soon: { Icon: Clock, tone: AMBER },
   task_submitted: { Icon: Send, tone: AMBER },
   task_approved: { Icon: CheckCircle2, tone: GREEN },
@@ -42,7 +43,7 @@ const ICON: Record<NotificationType, { Icon: LucideIcon; tone: string }> = {
   mentee_left: { Icon: UserMinus, tone: GREY },
   join_rejected: { Icon: UserX, tone: GREY },
   removed_from_group: { Icon: UserMinus, tone: GREY },
-  comment: { Icon: MessageSquare, tone: GREEN },
+  comment: { Icon: MessageSquare, tone: INFO },
   group_closed: { Icon: UserMinus, tone: GREY },
 };
 /**
@@ -160,7 +161,7 @@ export function NotificationBell() {
           // On phones the area around the panel is dimmed so it does not blend with the page behind (tapping outside closes the panel)
           className="absolute top-full inset-x-4 mt-2 sm:inset-x-auto sm:right-0 sm:w-96 bg-surface border border-line rounded-xl shadow-[0_16px_40px_-12px_rgb(0_0_0/0.3)] max-sm:shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)] overflow-hidden z-30"
         >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-line">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-divider">
             <h2 className="text-sm font-semibold">Notifications</h2>
             {data.unreadCount > 0 && (
               <button
@@ -176,7 +177,7 @@ export function NotificationBell() {
           {data.items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted">No notifications yet</p>
           ) : (
-            <ul className="max-h-[min(28rem,calc(100dvh-11rem))] overflow-y-auto overscroll-contain divide-y divide-line">
+            <ul className="max-h-[min(28rem,calc(100dvh-11rem))] overflow-y-auto overscroll-contain divide-y divide-divider">
               {data.items.map((n) => {
                 const { Icon, tone } = ICON[n.type] ?? FALLBACK_ICON;
                 return (
@@ -198,7 +199,7 @@ export function NotificationBell() {
                           {!n.read && <span className="sr-only">Unread: </span>}
                           {n.text}
                         </span>
-                        <span className="block text-xs text-muted mt-0.5">{formatRelative(n.createdAt, now)}</span>
+                        <span className="nums block text-xs text-muted mt-0.5">{formatRelative(n.createdAt, now)}</span>
                       </span>
                     </button>
                   </li>
