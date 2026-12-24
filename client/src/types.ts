@@ -96,6 +96,14 @@ export interface UploadConfig {
   extensions: Record<string, FileKind>;
 }
 
+/** The user's file space (GET /uploads/space); "former" files are on tasks of a mentor they are no longer with */
+export interface FileSpace {
+  usedBytes: number;
+  limitBytes: number;
+  formerFiles: number;
+  formerBytes: number;
+}
+
 export interface Comment {
   fromMentee: boolean;
   text: string;

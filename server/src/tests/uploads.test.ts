@@ -27,7 +27,7 @@ import { highestShare, storage, type FileKind } from '../services/storage';
 
 const MB = 1024 * 1024;
 const HOUR = 3600_000;
-const FULL = "You've used your 50 MB of file space. Delete some files to add more.";
+const FULL = "You've used your 50 MB of file space. Delete some files to add more. Your Profile page shows what takes up space.";
 const SECRET = 'test-storage-secret';
 
 let mongo: MongoMemoryServer;
@@ -613,6 +613,130 @@ describe('when a file is deleted its space is free again', () => {
     assert.ok(has(image.publicId, 'image'));
     assert.equal(has(doc.publicId), false);
     assert.equal(await Upload.countDocuments({ userId: who.user._id }), 0);
+  });
+});
+
+describe('files on tasks of former groups', () => {
+  const newMentor = () => person({ role: 'mentor', inviteCode: `UPF-${count}` });
+  const link = (who: Person, mentor: Person | null) =>
+    User.updateOne({ _id: who.id }, { mentorId: mentor?.user._id ?? null, mentorLinkStatus: mentor ? 'approved' : 'none' });
+  const hand = async (who: Person, task: { _id: string }, attachments: unknown[]) => {
+    const r = await api('POST', `/tasks/${task._id}/submit`, { submissionNote: 'my work', attachments }, who.token);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  };
+  const space = async (who: Person) => {
+    const r = await api('GET', '/uploads/space', undefined, who.token);
+    assert.equal(r.status, 200);
+    return r.body;
+  };
+  const deleteFormer = (who: Person) => api('DELETE', '/uploads/former', undefined, who.token);
+  const filesOf = async (task: { _id: string }, who: Person) =>
+    (await TaskProgress.findOne({ taskId: task._id, menteeId: who.user._id }))!.attachments.map((a) => a.publicId);
+
+  /** A mentee with files on a group and a private task of a mentor they left, and on a task of the current one */
+  const moved = async () => {
+    const [old, current, mentee] = [await newMentor(), await newMentor(), await person()];
+    await link(mentee, old);
+    const material = await upload(old, 7000);
+    const group = (await createTask(old, [material], { type: 'group' })).body;
+    const own = (await createTask(old, [], { type: 'private', assignedToId: mentee.id })).body;
+    const [a, b] = [await upload(mentee, 100), await upload(mentee, 200)];
+    await hand(mentee, group, [a]);
+    await hand(mentee, own, [b]);
+    await link(mentee, current);
+    const here = (await createTask(current, [], { type: 'group' })).body;
+    const c = await upload(mentee, 400);
+    await hand(mentee, here, [c]);
+    const d = await upload(mentee, 800);
+    await createTask(mentee, [d]);
+    return { old, current, mentee, material, group, own, here, a, b, c, d };
+  };
+
+  test('the space in use, and how much of it is on tasks the user no longer sees', async () => {
+    const { mentee, old } = await moved();
+    assert.deepEqual(await space(mentee), { usedBytes: 1500, limitBytes: 50 * MB, formerFiles: 2, formerBytes: 300 });
+    assert.deepEqual(await space(old), { usedBytes: 7000, limitBytes: 50 * MB, formerFiles: 0, formerBytes: 0 });
+    // Without any group, and as a mentor of an own one, every group is a former one
+    await link(mentee, null);
+    assert.equal((await space(mentee)).formerBytes, 700);
+    assert.equal((await api('POST', '/group', undefined, mentee.token)).status, 200);
+    assert.equal((await space(mentee)).formerBytes, 700);
+    assert.deepEqual(await space(await person()), { usedBytes: 0, limitBytes: 50 * MB, formerFiles: 0, formerBytes: 0 });
+  });
+
+  test('back in the group they are not former any more', async () => {
+    const { mentee, old } = await moved();
+    await link(mentee, old);
+    const { formerBytes, formerFiles } = await space(mentee);
+    assert.deepEqual([formerFiles, formerBytes], [1, 400]);
+  });
+
+  test('deleting takes those files only, and leaves the text', async () => {
+    const { mentee, old, material, group, own, here, a, b, c, d } = await moved();
+    // Another mentee of the old mentor
+    const stays = await person();
+    await link(stays, old);
+    const theirs = await upload(stays, 50);
+    await hand(stays, group, [theirs]);
+
+    const r = await deleteFormer(mentee);
+    assert.deepEqual([r.status, r.body], [200, { usedBytes: 1200, limitBytes: 50 * MB, formerFiles: 0, formerBytes: 0 }]);
+    assert.deepEqual([a, b].map((f) => has(f.publicId)), [false, false]);
+    assert.deepEqual([material, theirs, c, d].map((f) => has(f.publicId)), [true, true, true, true]);
+    assert.deepEqual([await filesOf(group, mentee), await filesOf(own, mentee), await filesOf(here, mentee)], [[], [], [c.publicId]]);
+    assert.deepEqual(await filesOf(group, stays), [theirs.publicId]);
+    const row = (await TaskProgress.findOne({ taskId: own._id, menteeId: mentee.user._id }))!;
+    assert.deepEqual([row.status, row.submissionNote, row.history.length], ['submitted', 'my work', 1]);
+    assert.equal((await Task.findById(group._id))!.attachments.length, 1);
+    assert.equal((await deleteFormer(mentee)).status, 200);
+  });
+
+  test('a file that is used elsewhere too stays and is not counted', async () => {
+    const { mentee, here, a, b, c } = await moved();
+    await hand(mentee, here, [c, a]);
+    await createTask(mentee, [b]);
+    assert.equal((await space(mentee)).formerFiles, 0);
+    assert.equal((await deleteFormer(mentee)).status, 200);
+    assert.ok(has(a.publicId) && has(b.publicId));
+  });
+
+  test('if a file cannot be deleted the others still go, and trying again finishes it', async () => {
+    mock.method(console, 'error', () => {});
+    const { mentee, group, own, a, b } = await moved();
+    const { destroy } = storage;
+    storage.destroy = async (publicId, kind) => (publicId === a.publicId ? Promise.reject(new Error('storage down')) : destroy(publicId, kind));
+    const r = await deleteFormer(mentee);
+    assert.deepEqual([r.status, r.body.message], [503, 'Some files could not be deleted. Try again in a few minutes.']);
+    assert.deepEqual([has(a.publicId), has(b.publicId)], [true, false]);
+    assert.deepEqual([await filesOf(group, mentee), await filesOf(own, mentee)], [[a.publicId], []]);
+    storage.destroy = destroy;
+    assert.equal((await deleteFormer(mentee)).body.usedBytes, 1200);
+  });
+
+  test('an interruption after the file is gone is repaired by trying again', async () => {
+    mock.method(console, 'error', () => {});
+    const { mentee, group } = await moved();
+    const stub = mock.method(TaskProgress, 'updateMany', () => {
+      throw new Error('connection lost');
+    });
+    assert.equal((await deleteFormer(mentee)).status, 503);
+    stub.mock.restore();
+    // The files take up nothing now, but the submissions still name them
+    const left = await space(mentee);
+    assert.deepEqual([left.formerFiles, left.formerBytes], [2, 0]);
+    assert.equal((await deleteFormer(mentee)).status, 200);
+    assert.deepEqual(await filesOf(group, mentee), []);
+  });
+
+  test('a demo account cannot, and without file storage nothing changes', async () => {
+    const demo = await person({ isDemo: true });
+    for (const r of [await api('GET', '/uploads/space', undefined, demo.token), await deleteFormer(demo)]) {
+      assert.deepEqual([r.status, r.body.code], [403, 'DEMO_READ_ONLY']);
+    }
+    const { mentee, group, a } = await moved();
+    storage.enabled = false;
+    assert.equal((await deleteFormer(mentee)).status, 503);
+    assert.deepEqual(await filesOf(group, mentee), [a.publicId]);
   });
 });
 

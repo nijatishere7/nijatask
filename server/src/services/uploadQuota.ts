@@ -1,4 +1,4 @@
-import type { Types } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import { LIMITS } from '../config/limits';
 import Upload, { type IUpload } from '../models/Upload';
 import { HttpError } from '../utils/http';
@@ -9,12 +9,18 @@ import { storage, type FileKind } from './storage';
 type FileSize = Pick<IUpload, 'publicId' | 'userId' | 'kind' | 'bytes'>;
 
 export const quotaFull = () =>
-  new HttpError(400, `You've used your ${LIMITS.fileBytesPerUser / 1024 / 1024} MB of file space. Delete some files to add more.`);
+  new HttpError(
+    400,
+    `You've used your ${LIMITS.fileBytesPerUser / 1024 / 1024} MB of file space. Delete some files to add more. Your Profile page shows what takes up space.`
+  );
 
-const fitsQuota = async (userId: Types.ObjectId): Promise<boolean> => {
-  const [total] = await Upload.aggregate<{ bytes: number }>([{ $match: { userId } }, { $group: { _id: null, bytes: { $sum: '$bytes' } } }]);
-  return (total?.bytes ?? 0) <= LIMITS.fileBytesPerUser;
+/** Bytes these files count for */
+export const usedSpace = async (files: QueryFilter<IUpload>): Promise<number> => {
+  const [total] = await Upload.aggregate<{ bytes: number }>([{ $match: files }, { $group: { _id: null, bytes: { $sum: '$bytes' } } }]);
+  return total?.bytes ?? 0;
 };
+
+const fitsQuota = async (userId: Types.ObjectId): Promise<boolean> => (await usedSpace({ userId })) <= LIMITS.fileBytesPerUser;
 
 /**
  * Takes the space of a file that is about to be uploaded; 400 if there is not enough.

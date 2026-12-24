@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import api from './api';
-import { uploadFile } from './uploads';
+import { formatMb, uploadFile } from './uploads';
 
 const signature = { publicId: 'u/1', kind: 'image', uploadUrl: 'https://files.invalid', fields: {} };
 
@@ -35,4 +35,11 @@ describe('uploadFile', () => {
     controller.abort();
     await expect(upload).rejects.toThrow('Upload of "photo.png" was cancelled');
   }, 1000);
+});
+
+describe('formatMb', () => {
+  it('always shows MB; only an empty space is 0', () => {
+    const MB = 1024 * 1024;
+    expect([0, 1, 0.3 * MB, 12.5 * MB, 50 * MB].map(formatMb)).toEqual(['0 MB', '0.1 MB', '0.3 MB', '12.5 MB', '50 MB']);
+  });
 });

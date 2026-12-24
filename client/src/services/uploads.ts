@@ -21,6 +21,9 @@ export const extOf = (name: string) => (name.includes('.') ? name.split('.').pop
 export const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
 
+/** For the space in use, always in MB: the smallest file still shows as 0.1 */
+export const formatMb = (bytes: number) => `${Math.max(bytes > 0 ? 0.1 : 0, bytes / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
+
 const KIND_LABEL: Record<FileKind, string> = { image: 'Image', video: 'Video', raw: 'Document' };
 
 /** Same check as the server, before uploading: returns an error text if the file is not acceptable */

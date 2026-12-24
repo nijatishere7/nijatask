@@ -8,6 +8,7 @@ import { forbidDemo } from '../middleware/demo';
 import { storage } from '../services/storage';
 import { uploadsFull } from '../services/capacity';
 import { reserveSpace } from '../services/uploadQuota';
+import { deleteFormerFiles, fileSpace } from '../services/formerFiles';
 import { checkSize, formatsFor, newPublicId, ruleFor, uploadConfig } from '../services/attachments';
 
 const router = Router();
@@ -22,6 +23,18 @@ const signSchema = z.object({
 // Rules and whether the service is enabled (checked before the form uploads)
 router.get('/config', (_req, res) => {
   res.json(uploadConfig());
+});
+
+// How much space the user's files take up, and how much of it is on tasks of former groups
+router.get('/space', forbidDemo, async (req: AuthRequest, res) => {
+  res.json(await fileSpace(currentUser(req)));
+});
+
+// Deletes the files the user handed in on tasks of former groups
+router.delete('/former', forbidDemo, async (req: AuthRequest, res) => {
+  const user = currentUser(req);
+  await deleteFormerFiles(user);
+  res.json(await fileSpace(user));
 });
 
 // Per user: so the Cloudinary limit cannot be filled with files that never get attached

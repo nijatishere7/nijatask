@@ -8,6 +8,7 @@ import { InstallCard } from '../features/install/InstallCard';
 import { PushSettings } from '../features/notifications/PushSettings';
 import { EditName } from '../features/account/EditName';
 import { DangerZone } from '../features/account/DangerZone';
+import { FileSpaceCard } from '../features/account/FileSpaceCard';
 
 export function ProfilePage() {
   const user = useCurrentUser();
@@ -47,6 +48,7 @@ export function ProfilePage() {
         ) : (
           <>
             <PushSettings />
+            <FileSpaceCard />
             {inMentorsGroup && (
               <section className={`p-5 sm:p-6 ${panelClass}`}>
                 <h2 className="text-lg font-semibold">Switch to another mentor</h2>
