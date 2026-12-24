@@ -1,14 +1,12 @@
 import User from '../models/User';
 import PushSubscription from '../models/PushSubscription';
-import { requireArg, runCli } from './_cli';
+import { requireUser, runCli, USER_OPTIONS } from './_cli';
 
-const USAGE = 'npm run deactivate-user -- --email name@example.com [--undo]';
+const USAGE = 'npm run deactivate-user -- (--email name@example.com | --id <userId>) [--undo]';
 
 /** Closes an account without deleting it: login is blocked, task and progress history stay */
-runCli(USAGE, { email: { type: 'string' }, undo: { type: 'boolean' } }, async (values) => {
-  const email = requireArg(values, 'email', USAGE).toLowerCase();
-  const user = await User.findOne({ email });
-  if (!user) throw new Error(`No user found with email ${email}`);
+runCli(USAGE, { ...USER_OPTIONS, undo: { type: 'boolean' } }, async (values) => {
+  const user = await requireUser(values, USAGE);
 
   if (values.undo) {
     if (!user.deactivatedAt) throw new Error('The account is already active');
@@ -37,5 +35,5 @@ runCli(USAGE, { email: { type: 'string' }, undo: { type: 'boolean' } }, async (v
   await PushSubscription.deleteMany({ userId: user._id });
   user.tokenVersion += 1; // open sessions end immediately
   await user.save();
-  console.log(`\n${user.fullName} (${user.email}) account deactivated. To reactivate: npm run deactivate-user -- --email ${user.email} --undo\n`);
+  console.log(`\n${user.fullName} (${user.email}) account deactivated. To reactivate: npm run deactivate-user -- --id ${user._id} --undo\n`);
 });

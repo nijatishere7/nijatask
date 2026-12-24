@@ -42,8 +42,9 @@ export interface ITaskProgress {
 
 export type TaskProgressDoc = HydratedDocument<ITaskProgress>;
 
-export const HISTORY_LIMIT = 50;
-export const COMMENT_LIMIT = 100;
+// A task list loads every row in full, so these keep a row full of the longest allowed texts under 150 KB
+export const HISTORY_LIMIT = 8;
+export const COMMENT_LIMIT = 25;
 
 const HistorySchema = new Schema<IHistoryEntry>(
   {

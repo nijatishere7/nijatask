@@ -14,9 +14,23 @@ export interface User {
   mentorName: string | null;
   /** Mentor only: the code mentees use to join */
   inviteCode: string | null;
-  mustChangePassword: boolean;
-  /** Shared demo account: password and group code actions are disabled */
+  /** Shared demo account: group code and similar actions are disabled */
   isDemo: boolean;
+}
+
+/** What the sign-in page can offer (GET /auth/options) */
+export interface AuthOptions {
+  demo: boolean;
+  /** null when Google sign-in is off */
+  googleClientId: string | null;
+  signupOpen: boolean;
+}
+
+/** What an invite link shows (GET /group/invite/:code) */
+export interface GroupInvite {
+  mentorName: string;
+  /** The user is already an approved mentee of this group */
+  joined: boolean;
 }
 
 export interface AuthResponse {
@@ -76,8 +90,18 @@ export interface UploadConfig {
   enabled: boolean;
   maxFiles: number;
   limits: Record<FileKind, number>;
+  /** Space all files of one user can take up together */
+  bytesPerUser: number;
   /** extension -> kind */
   extensions: Record<string, FileKind>;
+}
+
+/** The user's file space (GET /uploads/space); "former" files are on tasks of a mentor they are no longer with */
+export interface FileSpace {
+  usedBytes: number;
+  limitBytes: number;
+  formerFiles: number;
+  formerBytes: number;
 }
 
 export interface Comment {
@@ -165,7 +189,7 @@ export type NotificationType =
   | 'join_rejected'
   | 'removed_from_group'
   | 'comment'
-  | 'password_reset';
+  | 'group_closed';
 
 export interface AppNotification {
   id: string;

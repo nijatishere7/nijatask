@@ -1,12 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import type { Types } from 'mongoose';
 import { z } from 'zod';
 import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
+import Upload from '../models/Upload';
 import type { IAttachment } from '../models/Attachment';
+import { LIMITS } from '../config/limits';
+import { counter } from '../utils/counter';
 import { HttpError } from '../utils/http';
+import { demoReadOnly } from '../middleware/demo';
 import { storage, type FileKind } from './storage';
+import { destroyFile, mayStay, quotaFull, rowForAttaching } from './uploadQuota';
 
-/** Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html...) is rejected. */
+/**
+ * Allowed files: extension → kind and the MIME types a browser can send. Everything else (exe, js, html, zip...) is rejected.
+ * Only new files are checked: a ZIP attached when it was still allowed stays and can be downloaded.
+ */
 const FILE_RULES: Record<string, { kind: FileKind; mimes: string[] }> = {
   jpg: { kind: 'image', mimes: ['image/jpeg'] },
   jpeg: { kind: 'image', mimes: ['image/jpeg'] },
@@ -22,12 +31,10 @@ const FILE_RULES: Record<string, { kind: FileKind; mimes: string[] }> = {
   pptx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'] },
   xls: { kind: 'raw', mimes: ['application/vnd.ms-excel'] },
   xlsx: { kind: 'raw', mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] },
-  zip: { kind: 'raw', mimes: ['application/zip', 'application/x-zip-compressed'] },
 };
 
 const MB = 1024 * 1024;
-/** Cloudinary free plan: images and documents ≤10 MB; videos get 50 MB to protect the monthly limit */
-export const SIZE_LIMITS: Record<FileKind, number> = { image: 10 * MB, video: 50 * MB, raw: 10 * MB };
+export const SIZE_LIMITS: Record<FileKind, number> = { image: LIMITS.fileBytes, video: LIMITS.videoBytes, raw: LIMITS.fileBytes };
 export const MAX_FILES = 5;
 export const FOLDER = 'nijatask';
 
@@ -43,6 +50,7 @@ export const uploadConfig = () => ({
   enabled: storage.enabled,
   maxFiles: MAX_FILES,
   limits: SIZE_LIMITS,
+  bytesPerUser: LIMITS.fileBytesPerUser,
   extensions: Object.fromEntries(Object.entries(FILE_RULES).map(([ext, r]) => [ext, r.kind])),
 });
 
@@ -67,7 +75,7 @@ export const checkSize = (name: string, kind: FileKind, bytes: number) => {
 };
 
 /** Each user's files live in their own folder: you cannot "attach" someone else's file */
-const userPrefix = (userId: unknown) => `${FOLDER}/${String(userId)}/`;
+export const userPrefix = (userId: unknown) => `${FOLDER}/${String(userId)}/`;
 export const newPublicId = (userId: unknown, ext: string, kind: FileKind) =>
   `${userPrefix(userId)}${randomUUID()}${kind === 'raw' ? `.${ext}` : ''}`;
 
@@ -85,12 +93,33 @@ export const attachmentListSchema = z
   .max(MAX_FILES, { message: `You can attach at most ${MAX_FILES} files` });
 export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
+const lookUps = counter(3600_000);
+
+/** `googleId` is missing for users without a Google sign-in, such as the demo accounts */
+type Uploader = { _id: Types.ObjectId; googleId?: string; isDemo?: boolean };
+
+/**
+ * One user must not use up the look-ups Cloudinary allows for everybody, for example with invented file names.
+ * Counted per Google account: a deleted account that signs up again has a new ID, but no new look-ups.
+ */
+const countLookUp = async (user: Uploader): Promise<void> => {
+  const { totalHits } = await lookUps.increment(user.googleId ?? String(user._id));
+  if (totalHits > LIMITS.fileLookUpsPerHour) throw new HttpError(429, 'Too many files attached in an hour. Try again in a little while');
+};
+
+const lookUp = (publicId: string, kind: FileKind) =>
+  storage.inspect(publicId, kind).catch((err) => {
+    console.error('[storage] could not look up:', publicId, err);
+    throw new HttpError(503, "The file storage isn't answering right now. Try again in a few minutes.");
+  });
+
 /**
  * Turns the list sent by the client into verified files.
- * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format).
+ * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format, the user's quota).
+ * Demo accounts cannot add new files.
  */
 export const resolveAttachments = async (
-  userId: unknown,
+  user: Uploader,
   refs: AttachmentRef[],
   existing: IAttachment[] = []
 ): Promise<IAttachment[]> => {
@@ -104,19 +133,34 @@ export const resolveAttachments = async (
       result.push(kept);
       continue;
     }
+    if (user.isDemo) throw demoReadOnly();
     if (!storage.enabled) throw new HttpError(503, 'File uploads are not enabled yet');
-    if (!ref.publicId.startsWith(userPrefix(userId))) throw new HttpError(400, 'File not found or it does not belong to you');
+    if (!ref.publicId.startsWith(userPrefix(user._id))) throw new HttpError(400, 'File not found or it does not belong to you');
 
     const { ext, kind } = ruleFor(ref.name, '');
     if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
       throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     }
-    const info = await storage.inspect(ref.publicId, kind);
-    if (!info) throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
+    // Before the row is made: a refused request must not leave one
+    await countLookUp(user);
+    // Before the file is looked up: if it is destroyed from here on, this row is gone and mayStay says no
+    const row = await rowForAttaching({ publicId: ref.publicId, userId: user._id, kind });
+    // Signed for another kind: such a file has other limits than the ones it was let in with
+    if (row.kind !== kind) throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
+    const info = await lookUp(ref.publicId, kind);
+    if (!info) {
+      await Upload.deleteOne({ _id: row._id, declared: 0 });
+      throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);
+    }
     if (info.bytes > SIZE_LIMITS[kind] || (kind !== 'raw' && !FORMATS[kind].includes(info.format))) {
-      await storage.destroy(ref.publicId, kind).catch(() => {});
+      await releaseFiles([{ publicId: ref.publicId, kind }]);
       checkSize(ref.name, kind, info.bytes);
       throw new HttpError(400, `The format of "${ref.name}" is not accepted`);
+    }
+    // The notification with the real size may come later, or never
+    if (!(await mayStay(row, info.bytes))) {
+      await releaseFiles([{ publicId: ref.publicId, kind }]);
+      throw quotaFull();
     }
     result.push({
       publicId: ref.publicId,
@@ -124,7 +168,7 @@ export const resolveAttachments = async (
       name: cleanName(ref.name),
       size: info.bytes,
       format: kind === 'raw' ? ext : info.format,
-      uploadedBy: userId as IAttachment['uploadedBy'],
+      uploadedBy: user._id,
       at: new Date(),
     });
   }
@@ -151,15 +195,32 @@ export const isFileUsed = async (publicId: string): Promise<boolean> =>
   );
 
 /** Deletes files from Cloudinary that no task/submission uses any more (series copies may share a file) */
-export const releaseFiles = async (list: IAttachment[]): Promise<void> => {
+export const releaseFiles = async (list: Pick<IAttachment, 'publicId' | 'kind'>[]): Promise<void> => {
   if (!storage.enabled) return;
   for (const a of list) {
     if (await isFileUsed(a.publicId)) continue;
-    // If deletion fails, the task operation does not stop; the file is left orphaned
-    await storage.destroy(a.publicId, a.kind).catch((err) => console.error('[storage] could not delete:', a.publicId, err));
+    // If deletion fails, the task operation does not stop; the file is left orphaned and keeps counting towards the quota
+    await destroyFile(a.publicId, a.kind).catch((err) => console.error('[storage] could not delete:', a.publicId, err));
   }
 };
 
 /** Files removed from the list */
 export const removedFrom = (before: IAttachment[], after: IAttachment[]) =>
   before.filter((a) => !after.some((b) => b.publicId === a.publicId));
+
+/**
+ * Cloudinary's report of a finished upload. The declared size is replaced by the real one, and the file is destroyed
+ * if it breaks a limit after all. Without a row nothing happens; an attached file is never destroyed. Safe to repeat.
+ */
+export const confirmUpload = async (file: { publicId: string; kind: FileKind; bytes: number }): Promise<void> => {
+  const { publicId, kind, bytes } = file;
+  if (!publicId.startsWith(`${FOLDER}/`)) return;
+  const row = await Upload.findOne({ publicId });
+  if (!row) return;
+  // Sent as another kind than signed for: it can never be attached
+  if (kind !== row.kind) return destroyFile(publicId, kind);
+
+  const stays = await mayStay(row, bytes);
+  if ((stays && bytes <= SIZE_LIMITS[kind]) || (await isFileUsed(publicId))) return;
+  await destroyFile(publicId, kind);
+};

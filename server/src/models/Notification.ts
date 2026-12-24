@@ -13,7 +13,7 @@ export type NotificationType =
   | 'join_rejected'
   | 'removed_from_group'
   | 'comment'
-  | 'password_reset';
+  | 'group_closed';
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
   'task_assigned',
@@ -28,7 +28,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   'join_rejected',
   'removed_from_group',
   'comment',
-  'password_reset',
+  'group_closed',
 ];
 
 export interface INotification {
@@ -37,6 +37,8 @@ export interface INotification {
   text: string;
   taskId: mongoose.Types.ObjectId | null;
   readAt: Date | null;
+  // Whose action it is about (the text may name or quote them): removed when that account is deleted
+  actorId: mongoose.Types.ObjectId | null;
   createdAt: Date;
 }
 
@@ -47,6 +49,7 @@ const NotificationSchema = new Schema<INotification>(
     text: { type: String, required: true, maxlength: 500 },
     taskId: { type: Schema.Types.ObjectId, ref: 'Task', default: null },
     readAt: { type: Date, default: null },
+    actorId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

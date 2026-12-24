@@ -1,7 +1,7 @@
 import { AlertTriangle, Clock, Inbox, type LucideIcon } from 'lucide-react';
 import type { TaskItem, User } from '../../types';
 import { panelClass } from '../../components/ui';
-import { URGENT_HOURS, effectiveStatus, isDueSoon, isTaskOverdue, type FocusSection } from './taskMeta';
+import { URGENT_HOURS, effectiveStatus, isDueSoon, isTaskOverdue, showsReview, type FocusSection } from './taskMeta';
 
 // Count badge: empty, filled and selected states
 const TONE = {
@@ -34,6 +34,7 @@ export function StatsCards({ tasks, user, now, archivedCount = 0, section, onSec
     { key: 'soon', n: tasks.filter((t) => isDueSoon(t, user, now)).length, Icon: Clock, label: `${URGENT_HOURS} h`, long: `${URGENT_HOURS} h left`, title: `Tasks due within ${URGENT_HOURS} hours`, tone: 'accent' },
     { key: 'review', n: review, Icon: Inbox, label: user.role === 'mentor' ? 'Review' : 'In review', long: user.role === 'mentor' ? 'Awaiting review' : 'In review', title: user.role === 'mentor' ? 'Submissions awaiting your review' : 'Your work in your mentor\'s review', tone: 'accent' },
   ];
+  const shown = filters.filter(({ key }) => key !== 'review' || section === 'review' || showsReview(user, tasks));
 
   return (
     <div className="space-y-3">
@@ -52,8 +53,8 @@ export function StatsCards({ tasks, user, now, archivedCount = 0, section, onSec
       </section>
 
       {/* Segmented bar: pressing keeps only that section, pressing again brings everything back. Zero counts are dimmed */}
-      <div role="group" aria-label="Filter by section" className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-line bg-surface">
-        {filters.map(({ key, n, Icon, label, long, title, tone }) => {
+      <div role="group" aria-label="Filter by section" className="grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-xl border border-line bg-surface">
+        {shown.map(({ key, n, Icon, label, long, title, tone }) => {
           const pressed = section === key;
           const empty = n === 0 && !pressed;
           return (

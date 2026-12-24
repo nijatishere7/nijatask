@@ -41,6 +41,22 @@ export const TYPE_FILTERS: { value: 'all' | TaskType; label: string }[] = [
   { value: 'personal', label: 'Personal' },
 ];
 
+/** On their own: neither runs a group nor has been let into one (a request may be waiting) */
+export const isSolo = (user: User): boolean => user.role === 'mentee' && user.mentorLinkStatus !== 'approved';
+
+/** The type filters worth showing. A solo user sees a group type only if tasks of it are left from a group, or the filter is on. */
+export const typeFiltersFor = (user: User, tasks: TaskItem[], selected: 'all' | TaskType) => {
+  if (!isSolo(user)) return TYPE_FILTERS;
+  const filters = TYPE_FILTERS.filter(
+    ({ value }) => value === 'all' || value === 'personal' || value === selected || tasks.some((t) => t.type === value)
+  );
+  // "All" and "Personal" alone would be the same list
+  return filters.length > 2 || selected !== 'all' ? filters : [];
+};
+
+/** Personal tasks are never reviewed */
+export const showsReview = (user: User, tasks: TaskItem[]): boolean => !isSolo(user) || tasks.some((t) => t.type !== 'personal');
+
 /**
  * Overall status of a card:
  * - personal task: its own status;

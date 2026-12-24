@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { LIMITS } from '../config/limits';
 import Notification, { type NotificationType } from '../models/Notification';
 import { PUSH_TITLES, pushToUsers, pushUrl } from './push';
 
@@ -10,6 +11,19 @@ export interface PushText {
 
 type Id = mongoose.Types.ObjectId | string;
 
+interface NotifyOptions extends PushText {
+  /** The person whose action it is: required when the text names or quotes someone */
+  actorId?: Id;
+}
+
+/** Old notifications are looked for once in this many new ones, so a user can have a few more than the limit for a while */
+const TRIM_EVERY = 20;
+
+const trimNotifications = async (userId: Id): Promise<void> => {
+  const old = await Notification.find({ userId }).sort({ createdAt: -1 }).skip(LIMITS.notificationsPerUser).select('_id').lean();
+  if (old.length > 0) await Notification.deleteMany({ _id: { $in: old.map((n) => n._id) } });
+};
+
 /**
  * Creates notifications for users. Sending a notification must never break the main operation,
  * so an error is only written to the log.
@@ -19,12 +33,14 @@ export const notify = async (
   type: NotificationType,
   text: string,
   taskId: Id | null = null,
-  push: PushText = {}
+  { actorId, ...push }: NotifyOptions = {}
 ): Promise<void> => {
   if (userIds.length === 0) return;
   const body = text.slice(0, 500);
   try {
-    await Notification.insertMany(userIds.map((userId) => ({ userId, type, text: body, taskId })));
+    await Notification.insertMany(userIds.map((userId) => ({ userId, type, text: body, taskId, actorId })));
+    // By chance instead of counting: it needs no memory, and a server that restarts often still gets there
+    for (const userId of userIds) if (Math.random() < 1 / TRIM_EVERY) await trimNotifications(userId);
   } catch (err) {
     console.error('[notify] could not create notification:', err);
   }

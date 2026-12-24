@@ -89,17 +89,15 @@ export function AppLayout() {
               <NavLink to={PATHS.home} end className={navClass}>
                 <ClipboardList className="w-4 h-4" aria-hidden /> Tasks
               </NavLink>
-              {user.role === 'mentor' && (
-                <NavLink to={PATHS.group} className={navClass}>
-                  <Users className="w-4 h-4" aria-hidden /> My group
-                  {pendingCount > 0 && (
-                    <span className="nums ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-xs font-bold inline-flex items-center justify-center">
-                      {pendingCount}
-                      <span className="sr-only"> mentee waiting for approval</span>
-                    </span>
-                  )}
-                </NavLink>
-              )}
+              <NavLink to={PATHS.group} className={navClass}>
+                <Users className="w-4 h-4" aria-hidden /> My group
+                {user.role === 'mentor' && pendingCount > 0 && (
+                  <span className="nums ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-xs font-bold inline-flex items-center justify-center">
+                    {pendingCount}
+                    <span className="sr-only"> mentee waiting for approval</span>
+                  </span>
+                )}
+              </NavLink>
               <NavLink to={PATHS.profile} className={navClass}>
                 <UserCircle className="w-4 h-4" aria-hidden /> Profile
               </NavLink>
@@ -109,9 +107,12 @@ export function AppLayout() {
             <NotificationBell />
             <div className="hidden sm:block text-right leading-tight px-1">
               <div className="text-sm font-medium">{user.fullName}</div>
-              <div className="text-xs text-muted">
-                {user.role === 'mentor' ? 'Mentor' : user.mentorName ? `Mentor: ${user.mentorName}` : 'Mentee'}
-              </div>
+              {/* No role for someone who is not in a group */}
+              {(user.role === 'mentor' || user.mentorLinkStatus === 'approved') && (
+                <div className="text-xs text-muted">
+                  {user.role === 'mentor' ? 'Mentor' : user.mentorName ? `Mentor: ${user.mentorName}` : 'Mentee'}
+                </div>
+              )}
             </div>
             <button type="button" onClick={handleLogout} aria-label="Sign out" title="Sign out" className={iconButtonClass}>
               <LogOut className="w-4 h-4" />

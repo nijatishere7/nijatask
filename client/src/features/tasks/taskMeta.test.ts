@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import type { Assignee, Comment, TaskItem, TaskStatus, User } from '../../types';
-import { bucketOf, canShare, countUnread, effectiveStatus, isDueSoon, isTaskOverdue, oldestSubmission, statusLabel } from './taskMeta';
+import {
+  bucketOf,
+  canShare,
+  countUnread,
+  effectiveStatus,
+  isDueSoon,
+  isSolo,
+  isTaskOverdue,
+  oldestSubmission,
+  showsReview,
+  statusLabel,
+  typeFiltersFor,
+} from './taskMeta';
 
 const H = 3_600_000;
 // Fixed "now" in local time: Thursday, 10 December 2026, 12:00
@@ -16,7 +28,6 @@ const user = (role: User['role']): User => ({
   mentorLinkStatus: role === 'mentee' ? 'approved' : null,
   mentorName: null,
   inviteCode: null,
-  mustChangePassword: false,
   isDemo: false,
 });
 const mentor = user('mentor');
@@ -160,5 +171,43 @@ describe('statusLabel', () => {
     expect(statusLabel('in_progress', 'group')).toBe('In progress');
     expect(statusLabel('submitted', 'group')).toBe('In review');
     expect(statusLabel('changes_requested', 'group')).toBe('Changes requested');
+  });
+});
+
+describe('a user on their own', () => {
+  const solo: User = { ...mentee, mentorLinkStatus: 'none' };
+  const pending: User = { ...mentee, mentorLinkStatus: 'pending' };
+  const own = task({ type: 'personal' });
+  const values = (u: User, tasks: TaskItem[], selected: Parameters<typeof typeFiltersFor>[2] = 'all') =>
+    typeFiltersFor(u, tasks, selected).map((f) => f.value);
+
+  test('is someone who neither runs a group nor has been let into one', () => {
+    expect([solo, pending, mentee, mentor].map(isSolo)).toEqual([true, true, false, false]);
+  });
+
+  test('has nothing to filter by type, and no work in review', () => {
+    for (const u of [solo, pending]) {
+      expect(values(u, [])).toEqual([]);
+      expect(values(u, [own])).toEqual([]);
+      expect(showsReview(u, [own])).toBe(false);
+    }
+  });
+
+  test('keeps the filters of tasks left from a group', () => {
+    expect(values(solo, [own, task()])).toEqual(['all', 'group', 'personal']);
+    expect(values(solo, [task({ type: 'private' })])).toEqual(['all', 'private', 'personal']);
+    expect(showsReview(solo, [own, task()])).toBe(true);
+  });
+
+  test('keeps a filter that is already on, so that it can be turned off', () => {
+    expect(values(solo, [own], 'group')).toEqual(['all', 'group', 'personal']);
+    expect(values(solo, [own], 'personal')).toEqual(['all', 'personal']);
+  });
+
+  test('others always see all of them', () => {
+    for (const u of [mentee, mentor]) {
+      expect(values(u, [])).toEqual(['all', 'group', 'private', 'personal']);
+      expect(showsReview(u, [])).toBe(true);
+    }
   });
 });

@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import Notification from '../models/Notification';
-import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, objectId, parse } from '../utils/http';
 
 const router = Router();
 
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 // Last 30 notifications and the unread count
 router.get('/', async (req: AuthRequest, res) => {

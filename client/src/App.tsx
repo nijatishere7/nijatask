@@ -1,44 +1,41 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
 import { PATHS } from './routes/paths';
-import { GuestOnly, RequireAuth, RequirePasswordChange, RequirePendingMentee, RequireRole } from './routes/guards';
-import { LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages';
-import { ForcePasswordChangePage } from './pages/ForcePasswordChangePage';
-import { MenteeWaitingPage } from './pages/MenteeWaitingPage';
+import { GuestOnly, RequireAuth, ToSignIn } from './routes/guards';
+import { WelcomePage } from './pages/WelcomePage';
 import { TasksPage } from './pages/TasksPage';
 import { GroupPage } from './pages/GroupPage';
+import { JoinPage } from './pages/JoinPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 import { GuidePage } from './pages/GuidePage';
 
 export default function App() {
   return (
     <Routes>
       <Route path={PATHS.privacy} element={<PrivacyPage />} />
+      <Route path={PATHS.terms} element={<TermsPage />} />
       <Route path={PATHS.guide} element={<GuidePage />} />
 
       <Route element={<GuestOnly />}>
-        <Route path={PATHS.login} element={<LoginPage />} />
-        <Route path={PATHS.register} element={<RegisterPage />} />
-        <Route path={PATHS.resetPassword} element={<ResetPasswordPage />} />
+        <Route path={PATHS.login} element={<WelcomePage />} />
       </Route>
 
-      <Route element={<RequirePasswordChange />}>
-        <Route path={PATHS.forcePassword} element={<ForcePasswordChangePage />} />
-      </Route>
-
-      <Route element={<RequirePendingMentee />}>
-        <Route path={PATHS.waiting} element={<MenteeWaitingPage />} />
-      </Route>
+      {/* Pages of the old password sign-in: links and bookmarks to them must keep working */}
+      <Route path="/register" element={<ToSignIn />} />
+      <Route path="/reset-password" element={<ToSignIn />} />
+      <Route path="/change-password" element={<Navigate to={PATHS.home} replace />} />
 
       <Route element={<RequireAuth />}>
+        <Route path={PATHS.join} element={<JoinPage />} />
+        {/* The old page for mentees without a mentor: links to it must keep working */}
+        <Route path="/waiting" element={<Navigate to={PATHS.group} replace />} />
         <Route element={<AppLayout />}>
           <Route index element={<TasksPage />} />
           <Route path={PATHS.profile} element={<ProfilePage />} />
-          <Route element={<RequireRole role="mentor" />}>
-            <Route path={PATHS.group} element={<GroupPage />} />
-          </Route>
+          <Route path={PATHS.group} element={<GroupPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

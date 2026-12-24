@@ -33,12 +33,18 @@ export const env = {
     .filter(Boolean),
   // Number of reverse proxies in front of the server (docs/OPERATIONS.md, "Rate limits and TRUST_PROXY")
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // The server's own public address, set by Render: Cloudinary reports finished uploads to it. Null on a local machine.
+  publicUrl: process.env.RENDER_EXTERNAL_URL?.trim().replace(/\/+$/, '') || null,
   // File uploads (Cloudinary). If any of the three is missing, attachments are disabled and everything else works.
   cloudinary: cloudinaryConfig(),
   // Phone/browser notifications (Web Push). Disabled when the keys are missing; in-app notifications keep working.
   vapid: vapidConfig(),
   // Secret key that lets an external scheduler (cron-job.org etc.) trigger internal jobs. The endpoint is disabled when empty.
   cronSecret: cronSecret(),
+  // Sign in with Google: the OAuth client ID (public, but different per deployment). Disabled when empty.
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
+  // 1 = new accounts can be created with Google; existing accounts can always sign in
+  signupOpen: process.env.SIGNUP_OPEN?.trim() === '1',
   // Public demo: one-click demo accounts and the daily reset endpoint (POST /api/internal/reset-demo)
   demoMode: process.env.DEMO_MODE?.trim() === '1',
 };

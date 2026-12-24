@@ -57,7 +57,8 @@ export function AttachmentPicker({ draft, id, label = 'Files' }: Props) {
       {config && draft.enabled && (
         <p id={hintId} className="text-xs text-muted">
           Up to {config.maxFiles} files · images (jpg, png) up to {formatBytes(config.limits.image)}, documents (pdf, Word, PowerPoint) up to{' '}
-          {formatBytes(config.limits.raw)}, video (mp4, mov) up to {formatBytes(config.limits.video)}
+          {formatBytes(config.limits.raw)}, video (mp4, mov) up to {formatBytes(config.limits.video)} · {formatBytes(config.bytesPerUser)} for all your files
+          together
         </p>
       )}
 

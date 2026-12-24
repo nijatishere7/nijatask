@@ -106,7 +106,7 @@ export function TaskCreateForm({ user, draft, mentees, onCreated }: Props) {
     <section className={`p-5 sm:p-6 ${panelClass}`} aria-labelledby="create-title">
       {/* On phones the heading is already on the toggle button above: do not repeat it (kept for screen readers) */}
       <h2 id="create-title" className="max-lg:sr-only text-lg font-semibold mb-4">
-        {isMentor ? 'New task' : 'Add a personal task'}
+        {user.mentorLinkStatus === 'approved' ? 'Add a personal task' : 'New task'}
       </h2>
       {draft && <p className={`${hintClass} -mt-2 mb-4`}>Task duplicated. Check the deadline.</p>}
 

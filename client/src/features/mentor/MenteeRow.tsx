@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronRight, Copy, KeyRound, MoreHorizontal, UserMinus, X } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, UserMinus } from 'lucide-react';
 import api, { getErrorMessage } from '../../services/api';
+import { useCurrentUser } from '../../context/AuthContext';
 import { useFeedback } from '../../context/FeedbackContext';
-import { iconButtonClass, smallSecondaryButtonClass } from '../../components/ui';
+import { iconButtonClass } from '../../components/ui';
 import { PATHS } from '../../routes/paths';
 import type { MenteeProgress } from '../../types';
 
@@ -11,11 +12,10 @@ const menuItem = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-l
 
 /** My group: one mentee card. The card itself leads to the mentee's tasks, management is in the "⋯" menu */
 export function MenteeRow({ mentee: m, onRemoved }: { mentee: MenteeProgress; onRemoved: () => void }) {
+  const user = useCurrentUser();
   const { success, error, confirm } = useFeedback();
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [resetCode, setResetCode] = useState<{ code: string; expiresAt: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = `mentee-menu-${m.menteeId}`;
@@ -60,36 +60,6 @@ export function MenteeRow({ mentee: m, onRemoved }: { mentee: MenteeProgress; on
     }
   };
 
-  const issueResetCode = async () => {
-    setMenuOpen(false);
-    const ok = await confirm({
-      title: `Create a password reset code for ${m.fullName}?`,
-      message: 'Deliver the code to the mentee yourself. It works once, within 1 hour, and the mentee will be notified. Their current password stays valid until a new one is set.',
-      confirmText: 'Create code',
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      const { data } = await api.post<{ code: string; expiresAt: string }>(`/mentor/mentees/${m.menteeId}/reset-code`);
-      setCopied(false);
-      setResetCode(data);
-    } catch (err) {
-      error(getErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const copyResetCode = async () => {
-    if (!resetCode) return;
-    try {
-      await navigator.clipboard.writeText(resetCode.code);
-      setCopied(true);
-    } catch {
-      error('Could not copy the code, select and copy it manually');
-    }
-  };
-
   return (
     <li className="rounded-lg border border-line transition-colors hover:border-primary-ink/40 hover:bg-surface-2/50 focus-within:border-primary-ink/40">
       <div className="flex items-start">
@@ -116,46 +86,24 @@ export function MenteeRow({ mentee: m, onRemoved }: { mentee: MenteeProgress; on
           </span>
         </Link>
 
-        <div ref={menuRef} className="relative shrink-0 p-1.5 sm:p-2.5">
-          <button ref={triggerRef} type="button" disabled={busy} onClick={() => setMenuOpen((v) => !v)}
-            aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${m.fullName}: actions`} className={iconButtonClass}>
-            <MoreHorizontal className="w-4 h-4" />
-          </button>
-          {menuOpen && (
-            <div id={menuId}
-              className="absolute right-1.5 sm:right-2.5 top-full z-20 w-60 p-1 bg-surface border border-line rounded-xl shadow-[0_16px_40px_-12px_rgb(0_0_0/0.3)]">
-              <button type="button" data-item onClick={issueResetCode} className={`${menuItem} text-ink`}>
-                <KeyRound className="w-4 h-4 text-muted" aria-hidden /> Password reset code
-              </button>
-              <button type="button" data-item onClick={remove} className={`${menuItem} text-danger-ink hover:bg-danger-soft`}>
-                <UserMinus className="w-4 h-4" aria-hidden /> Remove from group
-              </button>
-            </div>
-          )}
-        </div>
+        {/* The server refuses this for demo accounts */}
+        {!user.isDemo && (
+          <div ref={menuRef} className="relative shrink-0 p-1.5 sm:p-2.5">
+            <button ref={triggerRef} type="button" disabled={busy} onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${m.fullName}: actions`} className={iconButtonClass}>
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+            {menuOpen && (
+              <div id={menuId}
+                className="absolute right-1.5 sm:right-2.5 top-full z-20 w-60 p-1 bg-surface border border-line rounded-xl shadow-[0_16px_40px_-12px_rgb(0_0_0/0.3)]">
+                <button type="button" data-item onClick={remove} className={`${menuItem} text-danger-ink hover:bg-danger-soft`}>
+                  <UserMinus className="w-4 h-4" aria-hidden /> Remove from group
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-
-      {resetCode && (
-        <div role="status" className="mx-3 mb-3 sm:mx-4 sm:mb-4 p-4 rounded-lg bg-accent-soft border border-accent/40 text-sm space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 font-medium text-accent-ink break-words">Password reset code for {m.fullName}</p>
-            <button type="button" onClick={() => setResetCode(null)} title="Close" aria-label="Close code" className={iconButtonClass}>
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="font-mono text-lg tracking-wider text-ink select-all">{resetCode.code}</code>
-            <button type="button" onClick={copyResetCode} className={smallSecondaryButtonClass}>
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-          <p className="text-muted">
-            Send the code to the mentee yourself. The mentee should use the "Forgot your password?" link on the login page.
-            Works once, until {new Date(resetCode.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.
-          </p>
-        </div>
-      )}
     </li>
   );
 }

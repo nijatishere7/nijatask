@@ -65,7 +65,7 @@ export const serializeProgress = (p: Partial<ITaskProgress> | null | undefined, 
   };
 };
 
-/** Progress across the mentor's approved mentees (for the mentor page and the coordinator report) */
+/** Progress across the mentor's approved mentees (for the mentor page and the report script) */
 export const menteesProgress = async (mentorId: Id) => {
   const mentees = await findApprovedMentees(mentorId);
   const tasks = await Task.find({ mentorId, type: { $in: ['group', 'private'] } })  .select('type assignedToId memberIds deadline');

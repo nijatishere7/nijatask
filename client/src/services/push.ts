@@ -1,21 +1,27 @@
 import api from './api';
+import { isInstalled, isIos } from '../utils/platform';
 
-/** The browser supports push and the service worker is registered (only in a production build) */
+/** The browser knows push notifications. They also need the service worker, see serviceWorkerReady. */
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /** iPhone/iPad: push only works in an app installed with "Add to Home Screen" (iOS 16.4+) */
-export const isIosBrowser = () => {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return ios && !standalone;
-};
+export const isIosBrowser = () => isIos() && !isInstalled();
 
 export const getPushConfig = () => api.get<{ enabled: boolean; publicKey: string | null }>('/push/config').then((r) => r.data);
 
-const registration = () => navigator.serviceWorker.getRegistration();
+const WORKER_PATIENCE_MS = 10_000;
 
-export const currentSubscription = async () => (await registration())?.pushManager.getSubscription() ?? null;
+/**
+ * The active service worker, or null if there is none (the development server, or registering it failed).
+ * It is registered after the page has loaded, so on the very first visit it can still be on its way.
+ */
+export const serviceWorkerReady = (): Promise<ServiceWorkerRegistration | null> =>
+  Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), WORKER_PATIENCE_MS)),
+  ]);
+
+export const currentSubscription = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() ?? null;
 
 /** VAPID key from base64url text to bytes */
 const keyBytes = (base64url: string) => {
@@ -27,7 +33,7 @@ const keyBytes = (base64url: string) => {
 export const enablePush = async (publicKey: string): Promise<'granted' | 'denied' | 'default'> => {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission;
-  const reg = await registration();
+  const reg = await serviceWorkerReady();
   if (!reg) throw new Error('Service worker not found');
   const sub =
     (await reg.pushManager.getSubscription()) ??

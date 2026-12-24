@@ -1,5 +1,6 @@
 import api, { getErrorMessage } from './api';
 import type { AttachmentRef, FileKind, UploadConfig } from '../types';
+import { PermissionRefused, isPermissionRefused, withPermission, type Permission } from './uploadPermission';
 
 let configPromise: Promise<UploadConfig> | null = null;
 
@@ -20,6 +21,9 @@ export const extOf = (name: string) => (name.includes('.') ? name.split('.').pop
 export const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
 
+/** For the space in use, always in MB: the smallest file still shows as 0.1 */
+export const formatMb = (bytes: number) => `${Math.max(bytes > 0 ? 0.1 : 0, bytes / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
+
 const KIND_LABEL: Record<FileKind, string> = { image: 'Image', video: 'Video', raw: 'Document' };
 
 /** Same check as the server, before uploading: returns an error text if the file is not acceptable */
@@ -33,12 +37,17 @@ export const checkFile = (file: File, config: UploadConfig): string | null => {
   return null;
 };
 
-interface SignResponse {
+interface SignResponse extends Permission {
   publicId: string;
   kind: FileKind;
   uploadUrl: string;
   fields: Record<string, string>;
 }
+
+const cancelled = (file: File) => new Error(`Upload of "${file.name}" was cancelled`);
+
+/** By chosen file, so that a retry of the same one does not take up space again */
+const permissions = new WeakMap<File, SignResponse>();
 
 /** If no bytes move for this long, the upload is aborted (so a weak network does not wait forever) */
 const STALL_MS = 60_000;
@@ -48,12 +57,25 @@ const STALL_MS = 60_000;
  * onProgress reports a 0-100 percentage; the user can cancel the upload with signal.
  */
 export const uploadFile = async (file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<AttachmentRef> => {
-  let sign: SignResponse;
-  try {
-    sign = (await api.post<SignResponse>('/uploads/sign', { name: file.name, size: file.size, mime: file.type })).data;
-  } catch (err) {
-    throw new Error(getErrorMessage(err, `Could not upload "${file.name}"`), { cause: err });
-  }
+  const ask = async (): Promise<SignResponse> => {
+    // Before the request: the hour of the signature starts a little later
+    const askedAt = Date.now();
+    try {
+      const { data } = await api.post<Omit<SignResponse, 'askedAt'>>('/uploads/sign', { name: file.name, size: file.size, mime: file.type }, { signal });
+      return { ...data, askedAt };
+    } catch (err) {
+      // If the server had already reserved the space, its daily cleanup frees it
+      if (signal?.aborted) throw cancelled(file);
+      throw new Error(getErrorMessage(err, `Could not upload "${file.name}"`), { cause: err });
+    }
+  };
+  const { publicId, kind } = await withPermission(permissions, file, ask, (sign) => sendFile(file, sign, onProgress, signal));
+  return { publicId, kind, name: file.name };
+};
+
+const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<void> => {
+  // Cancelled just as the signature arrived: aborting a request that was not sent fires no event
+  if (signal?.aborted) throw cancelled(file);
 
   const form = new FormData();
   Object.entries(sign.fields).forEach(([k, v]) => form.append(k, v));
@@ -82,7 +104,8 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
     xhr.onload = () => {
       done();
       if (xhr.status >= 200 && xhr.status < 300) return resolve();
-      reject(new Error(`Could not upload "${file.name}" (the file service rejected it)`));
+      const message = `Could not upload "${file.name}" (the file service rejected it)`;
+      reject(isPermissionRefused(xhr.status, xhr.responseText) ? new PermissionRefused(message) : new Error(message));
     };
     xhr.onerror = () => {
       done();
@@ -90,12 +113,9 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
     };
     xhr.onabort = () => {
       done();
-      reject(new Error(stalled ? `Could not upload "${file.name}": the connection did not respond for 1 minute. Try again` : `Upload of "${file.name}" was cancelled`));
+      reject(stalled ? new Error(`Could not upload "${file.name}": the connection did not respond for 1 minute. Try again`) : cancelled(file));
     };
-    if (signal?.aborted) return onCancel();
     signal?.addEventListener('abort', onCancel);
     xhr.send(form);
   });
-
-  return { publicId: sign.publicId, kind: sign.kind, name: file.name };
 };

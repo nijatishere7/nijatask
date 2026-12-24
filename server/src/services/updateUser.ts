@@ -1,39 +1,21 @@
-import User from '../models/User';
-import { emailSchema, fullNameSchema } from '../routes/auth';
+import type { UserDoc } from '../models/User';
+import { fullNameSchema } from '../routes/auth';
 
-export interface UserChange {
-  field: 'fullName' | 'email';
+export interface NameChange {
   from: string;
   to: string;
 }
 
-/** Validates and changes the name and/or email using the registration rules. With apply=false it only returns the changes. */
-export const updateUser = async (
-  email: string,
-  next: { fullName?: string; email?: string },
-  apply: boolean
-): Promise<UserChange[]> => {
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
-  if (!user) throw new Error(`No user found with ${email}`);
+/** Validates and changes the name using the sign-up rules. With apply=false it only returns the change (null if there is none). */
+export const updateUser = async (user: UserDoc, fullName: string, apply: boolean): Promise<NameChange | null> => {
+  const r = fullNameSchema.safeParse(fullName);
+  if (!r.success) throw new Error(r.error.issues[0].message);
+  if (r.data === user.fullName) return null;
 
-  const changes: UserChange[] = [];
-  if (next.fullName !== undefined) {
-    const r = fullNameSchema.safeParse(next.fullName);
-    if (!r.success) throw new Error(r.error.issues[0].message);
-    if (r.data !== user.fullName) changes.push({ field: 'fullName', from: user.fullName, to: r.data });
-  }
-  if (next.email !== undefined) {
-    const r = emailSchema.safeParse(next.email);
-    if (!r.success) throw new Error(r.error.issues[0].message);
-    if (r.data !== user.email) {
-      if (await User.exists({ email: r.data })) throw new Error(`${r.data} is already used by another account`);
-      changes.push({ field: 'email', from: user.email, to: r.data });
-    }
-  }
-
-  if (apply && changes.length > 0) {
-    for (const c of changes) user.set(c.field, c.to);
+  const change = { from: user.fullName, to: r.data };
+  if (apply) {
+    user.fullName = r.data;
     await user.save();
   }
-  return changes;
+  return change;
 };

@@ -8,20 +8,24 @@ import { PATHS } from '../routes/paths';
 import type { TaskItem, TaskType } from '../types';
 import { inputClass, linkClass, panelClass, smallSecondaryButtonClass } from '../components/ui';
 import { StatsCards } from '../features/tasks/StatsCards';
+import { FirstSteps } from '../features/tasks/FirstSteps';
 import { TaskCard } from '../features/tasks/TaskCard';
 import { TaskCreateForm, type TaskDraft } from '../features/tasks/TaskCreateForm';
 import {
   BUCKET_LABEL,
   BUCKET_ORDER,
   SECTION_LABEL,
-  TYPE_FILTERS,
   bucketOf,
   isDueSoon,
+  isSolo,
   oldestSubmission,
+  typeFiltersFor,
   type Bucket,
   type FocusSection,
 } from '../features/tasks/taskMeta';
-import { useNow, useTaskData } from '../features/tasks/useTaskData';
+import { InstallHint } from '../features/install/InstallCard';
+import { useDismissed } from '../utils/useDismissed';
+import { membershipOf, useNow, useTaskData } from '../features/tasks/useTaskData';
 
 const isTaskType = (v: string | null): v is TaskType => v === 'group' || v === 'private' || v === 'personal';
 const isFocusSection = (v: string | null): v is FocusSection => v === 'review' || v === 'overdue' || v === 'soon';
@@ -31,7 +35,8 @@ const fold = (s: string) =>
 
 export function TasksPage() {
   const user = useCurrentUser();
-  const { tasks, menteesProgress, archivedCount, loading, failed, retry, reload } = useTaskData(user.role);
+  const { tasks, menteesProgress, archivedCount, loading, failed, retry, reload } = useTaskData(user);
+  const inMentorsGroup = user.mentorLinkStatus === 'approved';
   const now = useNow();
 
   // The selected filter is kept in the URL (?type=group), so it survives a reload or a shared link
@@ -101,6 +106,13 @@ export function TasksPage() {
 
   // Archive: old completed tasks are loaded only when opened
   const [archive, setArchive] = useState<TaskItem[] | null>(null);
+  // After joining or leaving a group the archive holds other tasks (updated during render, not in an effect)
+  const membership = membershipOf(user);
+  const [archiveOf, setArchiveOf] = useState(membership);
+  if (archiveOf !== membership) {
+    setArchiveOf(membership);
+    setArchive(null);
+  }
   const loadArchive = () =>
     api
       .get<TaskItem[]>('/tasks', { params: { archive: 1 } })
@@ -122,8 +134,16 @@ export function TasksPage() {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   // On phones the form is a collapsible row at the top so it does not end up below the list (always open on lg and wider)
   const [createOpen, setCreateOpen] = useState(false);
-  const duplicate = (task: TaskItem) => {
+  const openForm = () => {
     setCreateOpen(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById('task-title') as HTMLInputElement | null;
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+    });
+  };
+  const duplicate = (task: TaskItem) => {
     setDraft({
       key: Date.now(),
       title: task.title,
@@ -134,12 +154,20 @@ export function TasksPage() {
       attachments: task.attachments ?? [],
       allowSharing: task.allowSharing !== false,
     });
-    requestAnimationFrame(() => {
-      const el = document.getElementById('task-title') as HTMLInputElement | null;
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el?.focus({ preventScroll: true });
-    });
+    openForm();
   };
+
+  // Hints for a new user. The offer to install waits until they have started
+  const [stepsClosed, closeSteps] = useDismissed('first-steps');
+  const [installClosed, closeInstall] = useDismissed('install');
+  // The closed hint takes the focused button with it: keyboard users go on from the list
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const closeHint = (close: () => void) => {
+    close();
+    listTitle.current?.focus({ preventScroll: true });
+  };
+  const stepsPossible = !stepsClosed && !user.isDemo && isSolo(user) && user.mentorLinkStatus !== 'pending';
+  const showSteps = stepsPossible && !loading && !failed && tasks.length === 0 && archivedCount === 0;
 
   // Arriving from a notification: ?task=<id> refreshes the list, scrolls to the card and highlights it for a few seconds
   const focusId = params.get('task');
@@ -184,6 +212,8 @@ export function TasksPage() {
   const countOf = (value: 'all' | TaskType) =>
     value === 'all' ? byMentee.length : byMentee.filter((t) => t.type === value).length;
 
+  const typeFilters = typeFiltersFor(user, [...tasks, ...(archive ?? [])], filter);
+
   const clearMentee = () =>
     setParams(
       (prev) => {
@@ -208,11 +238,21 @@ export function TasksPage() {
   return (
     <>
       <h1 className="sr-only">Tasks</h1>
-      {!failed && <StatsCards tasks={tasks} user={user} now={now} archivedCount={archivedCount} section={section} onSection={setSection} />}
+      {showSteps ? (
+        <FirstSteps onAddTask={openForm} onClose={() => closeHint(closeSteps)} />
+      ) : stepsPossible && loading ? (
+        <div className={`h-40 animate-pulse motion-reduce:animate-none ${panelClass}`} aria-hidden />
+      ) : (
+        <>
+          {!failed && <StatsCards tasks={tasks} user={user} now={now} archivedCount={archivedCount} section={section} onSection={setSection} />}
+          {!installClosed && !user.isDemo && <InstallHint onClose={() => closeHint(closeInstall)} />}
+        </>
+      )}
 
       {user.role === 'mentor' && !loading && !failed && menteesProgress.length === 0 && (
         <p className="p-3 rounded-lg border border-accent/40 bg-accent-soft text-sm text-accent-ink">
-          You have no approved mentees yet. You can find your group code on the <Link to={PATHS.group} className={linkClass}>My group</Link> page.
+          {user.inviteCode ? 'You have no approved mentees yet. You can find your group code' : 'Closing the group did not finish. Close it again'} on
+          the <Link to={PATHS.group} className={linkClass}>My group</Link> page.
         </p>
       )}
 
@@ -220,40 +260,42 @@ export function TasksPage() {
         onClick={() => setCreateOpen((o) => !o)}
         className={`lg:hidden w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-semibold cursor-pointer hover:bg-surface-2 ${panelClass}`}>
         <Plus className={`w-4 h-4 text-primary-ink transition-transform ${createOpen ? 'rotate-45' : ''}`} aria-hidden />
-        {user.role === 'mentor' ? 'New task' : 'Add a personal task'}
+        {inMentorsGroup ? 'Add a personal task' : 'New task'}
         <ChevronDown className={`ml-auto w-4 h-4 text-muted transition-transform ${createOpen ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <section className="order-1 lg:order-2 lg:col-span-2 space-y-4" aria-labelledby="task-list-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="task-list-title" className="text-lg font-semibold">Tasks</h2>
-            {/* Four equal columns on phones: same width as the search field and does not break at 320px */}
-            <div className="grid grid-cols-4 w-full sm:w-auto sm:flex gap-1 p-1 rounded-lg bg-surface-2 border border-line" role="group" aria-label="Filter by type">
-              {TYPE_FILTERS.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  onClick={() =>
-                    setParams(
-                      (prev) => {
-                        const next = new URLSearchParams(prev);
-                        if (value === 'all') next.delete('type');
-                        else next.set('type', value);
-                        return next;
-                      },
-                      { replace: true }
-                    )
-                  }
-                  className={`min-w-0 px-1 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
-                    filter === value ? 'bg-raised text-primary-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  {label} <span className="nums font-normal">{countOf(value)}</span>
-                </button>
-              ))}
-            </div>
+            <h2 ref={listTitle} id="task-list-title" tabIndex={-1} className="text-lg font-semibold">Tasks</h2>
+            {/* Equal columns on phones: same width as the search field and does not break at 320px */}
+            {typeFilters.length > 0 && (
+              <div className="grid grid-flow-col auto-cols-fr w-full sm:w-auto sm:flex gap-1 p-1 rounded-lg bg-surface-2 border border-line" role="group" aria-label="Filter by type">
+                {typeFilters.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={filter === value}
+                    onClick={() =>
+                      setParams(
+                        (prev) => {
+                          const next = new URLSearchParams(prev);
+                          if (value === 'all') next.delete('type');
+                          else next.set('type', value);
+                          return next;
+                        },
+                        { replace: true }
+                      )
+                    }
+                    className={`min-w-0 px-1 sm:px-3 py-1.5 pointer-coarse:py-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
+                      filter === value ? 'bg-raised text-primary-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {label} <span className="nums font-normal">{countOf(value)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {(tasks.length > 0 || archivedCount > 0) && (
@@ -325,7 +367,9 @@ export function TasksPage() {
                 : filter === 'all'
                 ? user.role === 'mentor'
                   ? 'No tasks yet. Create the first one with the "New task" form.'
-                  : 'No tasks yet. They will appear here when your mentor assigns one.'
+                  : inMentorsGroup
+                  ? 'No tasks yet. They will appear here when your mentor assigns one.'
+                  : 'No tasks yet. Add your first one.'
                 : 'There are no tasks of this type.'}
             </div>
           ) : (
@@ -351,7 +395,7 @@ export function TasksPage() {
           )}
 
           {!loading && !section && archivedCount > 0 && (
-            <details className="group" open={needle !== '' && archive !== null ? true : undefined}
+            <details key={membership} className="group" open={needle !== '' && archive !== null ? true : undefined}
               onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && archive === null && loadArchive()}>
               <summary className="-mx-2 flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2.5 text-sm font-semibold text-muted hover:text-ink hover:bg-surface-2 transition-colors [&::-webkit-details-marker]:hidden">
                 <ChevronDown className="w-4 h-4 transition-transform -rotate-90 group-open:rotate-0" aria-hidden />

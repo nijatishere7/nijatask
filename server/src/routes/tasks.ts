@@ -5,16 +5,18 @@ import Task, { TASK_TYPES, groupIncludes, groupMemberFilter, type TaskDoc } from
 import TaskProgress, { COMMENT_LIMIT, HISTORY_LIMIT, type HistoryAction, type ITaskProgress } from '../models/TaskProgress';
 import Notification from '../models/Notification';
 import User, { approvedMentorId, findApprovedMentees, type UserDoc } from '../models/User';
-import { protect, requirePasswordChanged, currentUser, type AuthRequest } from '../middleware/auth';
+import { protect, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, objectId, parse } from '../utils/http';
 import { ensureProgressRows, menteesProgress, serializeProgress } from '../services/progress';
 import { notify, quote } from '../services/notifications';
 import { attachmentListSchema, releaseFiles, removedFrom, resolveAttachments, serializeAttachments } from '../services/attachments';
 import type { IAttachment } from '../models/Attachment';
+import { LIMITS } from '../config/limits';
+import { refuseWhenFull } from '../services/capacity';
 
 const router = Router();
 
-router.use(protect, requirePasswordChanged);
+router.use(protect);
 
 // ---------- Schemas ----------
 
@@ -206,11 +208,18 @@ router.post('/', async (req: AuthRequest, res) => {
     }
   }
 
+  await refuseWhenFull();
+  // Archived tasks count too. A series that would pass the limit is refused as a whole.
+  // shortcut: two requests at once can pass it by a few, which is harmless
+  const count = data.repeatWeeks ?? 1;
+  if ((await Task.countDocuments({ creatorId: user._id })) + count > LIMITS.tasksPerUser) {
+    throw new HttpError(400, `You can have at most ${LIMITS.tasksPerUser} tasks. Delete some to add more.`);
+  }
+
   // Files are verified once, all copies of a series share the same files
-  const attachments = await resolveAttachments(user._id, data.attachments ?? []);
+  const attachments = await resolveAttachments(user, data.attachments ?? []);
 
   // Weekly series: the same task N times, each one week later; a sequence number is added to the title
-  const count = data.repeatWeeks ?? 1;
   const created: TaskDoc[] = [];
   for (let i = 0; i < count; i++) {
     const title = count > 1 ? `${data.title.slice(0, 190)} (${i + 1}/${count})` : data.title;
@@ -222,7 +231,18 @@ router.post('/', async (req: AuthRequest, res) => {
   // One notification is enough for a series, not one per week
   const first = created[0];
   const label = count > 1 ? `${quote(data.title)} (${count}-week series)` : quote(first.title);
-  await notify(recipients as string[], 'task_assigned', notice(label), first._id, { title: pushTitle, body: label });
+  await notify(recipients as string[], 'task_assigned', notice(label), first._id, { title: pushTitle, body: label, actorId: user._id });
+
+  // The group may have been closed while the tasks were being made. Closing removes the code before it looks
+  // for tasks, so whatever it missed is found here: left alone, it would return with the mentor's next group.
+  if (data.type !== 'personal' && !(await User.exists({ _id: user._id, role: 'mentor', inviteCode: { $exists: true } }))) {
+    const taskIds = created.map((t) => t._id);
+    await TaskProgress.deleteMany({ taskId: { $in: taskIds } });
+    await Notification.deleteMany({ taskId: { $in: taskIds } });
+    await Task.deleteMany({ _id: { $in: taskIds } });
+    await releaseFiles(attachments);
+    throw new HttpError(400, 'You do not have a group');
+  }
 
   res.status(201).json(count > 1 ? created.map(taskJson) : taskJson(first));
 });
@@ -256,7 +276,7 @@ router.get('/', async (req: AuthRequest, res) => {
     const progress = await TaskProgress.find({
       taskId: { $in: tasks.filter((t) => t.type !== 'personal').map((t) => t._id) },
       menteeId: user._id,
-    });
+    }).lean();
     const byTask = new Map(progress.map((p) => [p.taskId.toString(), p]));
 
     send(
@@ -276,7 +296,8 @@ router.get('/', async (req: AuthRequest, res) => {
 
   const mentees = await findApprovedMentees(user._id);
   const mentorTaskIds = tasks.filter((t) => t.type !== 'personal').map((t) => t._id);
-  const progress = await TaskProgress.find({ taskId: { $in: mentorTaskIds } });
+  // lean: a large group has tens of thousands of rows, and they are only read
+  const progress = await TaskProgress.find({ taskId: { $in: mentorTaskIds } }).lean();
   const key = (taskId: unknown, menteeId: unknown) => `${String(taskId)}_${String(menteeId)}`;
   const byKey = new Map(progress.map((p) => [key(p.taskId, p.menteeId), p]));
 
@@ -402,7 +423,7 @@ router.patch('/:id', async (req: AuthRequest, res) => {
 
   const removedFiles: IAttachment[] = [];
   if (data.attachments !== undefined) {
-    const next = await resolveAttachments(user._id, data.attachments, task.attachments);
+    const next = await resolveAttachments(user, data.attachments, task.attachments);
     removedFiles.push(...removedFrom(task.attachments, next));
     task.attachments = next;
   }
@@ -423,19 +444,22 @@ router.patch('/:id', async (req: AuthRequest, res) => {
     await notify([task.assignedToId!], 'task_assigned', `You were given a private task: ${quote(task.title)}`, task._id, {
       title: 'New private task',
       body: quote(task.title),
+      actorId: user._id,
     });
   }
 
   if (deadlineChanged && task.type !== 'personal' && !assigneeChanged) {
     // So the reminder can be sent again for the new deadline and mentees are informed
     await TaskProgress.updateMany({ taskId: task._id }, { $set: { reminderSentAt: null } });
-    const rows = await TaskProgress.find({ taskId: task._id, status: { $ne: 'done' } }).select('menteeId');
+    // Those who left the group keep their row, but must not hear of it any more
+    const mentees = await findApprovedMentees(user._id);
+    const rows = await TaskProgress.find({ taskId: task._id, menteeId: { $in: mentees.map((m) => m._id) }, status: { $ne: 'done' } }).select('menteeId');
     await notify(
       rows.map((r) => r.menteeId),
       'deadline_changed',
       `The deadline of ${quote(task.title)} was changed`,
       task._id,
-      { body: quote(task.title) }
+      { body: quote(task.title), actorId: user._id }
     );
   }
 
@@ -455,13 +479,14 @@ router.post('/:id/submit', async (req: AuthRequest, res) => {
   }
   if (shareWithGroup && task.type !== 'group') throw new HttpError(400, GROUP_ONLY);
   if (shareWithGroup && !task.allowSharing) throw new HttpError(400, SHARING_OFF);
+  await refuseWhenFull();
 
   const progress = await progressFor(task._id, user._id);
   if (progress.status === 'done') {
     throw new HttpError(409, 'This task has already been approved by the mentor');
   }
 
-  const attachments = refs ? await resolveAttachments(user._id, refs, progress.attachments) : progress.attachments;
+  const attachments = refs ? await resolveAttachments(user, refs, progress.attachments) : progress.attachments;
   if (!submissionNote && attachments.length === 0) throw new HttpError(400, SUBMIT_EMPTY);
 
   const now = new Date();
@@ -482,7 +507,7 @@ router.post('/:id/submit', async (req: AuthRequest, res) => {
     'task_submitted',
     `${user.fullName} submitted ${quote(task.title)}${late ? ' (late)' : ''}`,
     task._id,
-    { body: `${user.fullName}: ${quote(task.title)}${late ? ' (late)' : ''}` }
+    { body: `${user.fullName}: ${quote(task.title)}${late ? ' (late)' : ''}`, actorId: user._id }
   );
 
   res.json({ taskId: task._id, progress: serializeProgress(updated, task.deadline) });
@@ -534,7 +559,7 @@ router.post('/:id/review', async (req: AuthRequest, res) => {
       ? `Your mentor approved ${quote(task.title)}`
       : `Your mentor requested changes on ${quote(task.title)}`,
     task._id,
-    { body: quote(task.title) }
+    { body: quote(task.title), actorId: user._id }
   );
 
   res.json({ taskId: task._id, menteeId: mentee._id.toString(), progress: serializeProgress(updated, task.deadline) });
@@ -569,6 +594,7 @@ router.post('/:id/comments', async (req: AuthRequest, res) => {
   const task = await loadTask(req.params.id);
   ensureVisible(user, task);
   const { menteeId, recipient, seenField } = await commentParties(user, task, rawMenteeId);
+  await refuseWhenFull();
 
   await progressFor(task._id, menteeId);
   const at = new Date();
@@ -585,7 +611,7 @@ router.post('/:id/comments', async (req: AuthRequest, res) => {
     'comment',
     `${user.fullName} commented on ${quote(task.title)}: ${snippet}`,
     task._id,
-    { body: `${user.fullName} · ${quote(task.title)}: ${snippet}` }
+    { body: `${user.fullName} · ${quote(task.title)}: ${snippet}`, actorId: user._id }
   );
   res.status(201).json(serializeProgress(updated, task.deadline));
 });

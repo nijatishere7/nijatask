@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import api, { getErrorMessage } from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
-import type { MenteeProgress, Role, TaskItem } from '../../types';
+import type { MenteeProgress, TaskItem, User } from '../../types';
 
 const REFRESH_MS = 60_000;
 
+/** Changes when the user joins, leaves, creates or closes a group: what was loaded before no longer applies */
+export const membershipOf = (user: User): string => [user.id, user.role, user.mentorId, user.mentorLinkStatus].join(' ');
+
 /**
  * Loads tasks and (for mentors) the mentees' progress report.
- * reload() is called after every action.
+ * reload() is called after every action. When the user joins or leaves a group, the list is loaded again.
  */
-export function useTaskData(role: Role) {
+export function useTaskData(user: User) {
+  const { role } = user;
+  const membership = membershipOf(user);
+  const current = useRef(membership);
   const { error } = useFeedback();
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [menteesProgress, setMenteesProgress] = useState<MenteeProgress[]>([]);
@@ -19,18 +25,21 @@ export function useTaskData(role: Role) {
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
+    const asked = current.current;
     const [tasksRes, progressRes] = await Promise.all([
       api.get<TaskItem[]>('/tasks'),
       role === 'mentor' ? api.get<MenteeProgress[]>('/tasks/mentees-progress') : null,
     ]);
     return {
+      outdated: asked !== current.current,
       tasks: tasksRes.data,
       progress: progressRes?.data ?? [],
       archived: Number(tasksRes.headers['x-archived-count'] ?? 0) || 0,
     };
   }, [role]);
 
-  const apply = useCallback((data: { tasks: TaskItem[]; progress: MenteeProgress[]; archived: number }) => {
+  const apply = useCallback((data: Awaited<ReturnType<typeof load>>) => {
+    if (data.outdated) return;
     setTasks(data.tasks);
     setMenteesProgress(data.progress);
     setArchivedCount(data.archived);
@@ -55,7 +64,10 @@ export function useTaskData(role: Role) {
       .finally(() => setLoading(false));
   }, [load, apply, error]);
 
-  useEffect(firstLoad, [firstLoad]);
+  useEffect(() => {
+    current.current = membership;
+    firstLoad();
+  }, [firstLoad, membership]);
 
   // New submissions, comments and decisions appear without reloading the page: every minute (if the tab is visible) and when returning to the app.
   // Silent: a network error should not show a message every minute, the next attempt retries

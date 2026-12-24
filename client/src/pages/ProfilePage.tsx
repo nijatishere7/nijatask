@@ -1,55 +1,67 @@
-import React, { useState } from 'react';
-import api, { getErrorMessage } from '../services/api';
-import { useAuth, useCurrentUser } from '../context/AuthContext';
-import { useFeedback } from '../context/FeedbackContext';
-import { ChangePasswordForm } from '../components/ChangePasswordForm';
+import { useCurrentUser } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { PATHS } from '../routes/paths';
-import { BookOpen, ChevronRight, ShieldCheck, type LucideIcon } from 'lucide-react';
-import { hintClass, inputClass, labelClass, panelClass, secondaryButtonClass } from '../components/ui';
-import type { User } from '../types';
+import { BookOpen, ChevronRight, ScrollText, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { hintClass, panelClass } from '../components/ui';
+import { JoinCodeForm } from '../features/group/JoinCodeForm';
+import { InstallCard } from '../features/install/InstallCard';
 import { PushSettings } from '../features/notifications/PushSettings';
+import { EditName } from '../features/account/EditName';
+import { DangerZone } from '../features/account/DangerZone';
+import { FileSpaceCard } from '../features/account/FileSpaceCard';
 
 export function ProfilePage() {
   const user = useCurrentUser();
-  const { success } = useFeedback();
+  const inMentorsGroup = user.mentorLinkStatus === 'approved';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       <h1 className="sr-only">Profile</h1>
-      <section className={`p-5 sm:p-6 h-fit ${panelClass}`}>
+      <section className={`p-5 sm:p-6 ${panelClass}`}>
         <h2 className="text-lg font-semibold mb-4">Account details</h2>
+        {!user.isDemo && (
+          <div className="mb-2">
+            <EditName key={user.fullName} />
+          </div>
+        )}
         <dl className="text-sm divide-y divide-line">
-          <Row label="Full name" value={user.fullName} />
+          {user.isDemo && <Row label="Full name" value={user.fullName} />}
           <Row label="Email" value={user.email} />
-          <Row label="Role" value={user.role === 'mentor' ? 'Mentor' : 'Mentee'} />
-          {user.role === 'mentee' && <Row label="Mentor" value={user.mentorName ?? '—'} />}
+          {(user.role === 'mentor' || inMentorsGroup) && <Row label="Role" value={user.role === 'mentor' ? 'Mentor' : 'Mentee'} />}
+          {inMentorsGroup && <Row label="Mentor" value={user.mentorName ?? '—'} />}
           {user.role === 'mentor' && <Row label="Group code" value={user.inviteCode ?? '—'} mono />}
         </dl>
-        <p className={`${hintClass} mt-4`}>To change your name or email, contact your coordinator.</p>
+        {!user.isDemo && <p className={`${hintClass} mt-2`}>Your email comes from your Google account.</p>}
         <ul className="mt-4 border-t border-line divide-y divide-line text-sm">
-          <DocLink to={PATHS.privacy} Icon={ShieldCheck} title="Privacy notice" hint="How your data is stored" />
-          <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the platform" />
+          <DocLink to={PATHS.privacy} Icon={ShieldCheck} title="Privacy notice" hint="What is stored and who can see it" />
+          <DocLink to={PATHS.terms} Icon={ScrollText} title="Terms" hint="The rules for using the app" />
+          <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the app" />
         </ul>
       </section>
 
-      {user.isDemo ? (
-        <p className={`${hintClass} lg:col-span-2`}>Password changes are disabled for demo accounts.</p>
-      ) : (
-        <section className={`p-5 sm:p-6 ${panelClass}`}>
-          <h2 className="text-lg font-semibold">Change your password</h2>
-          <p className={`${hintClass} mt-1 mb-4`}>Changing your password signs out sessions on other devices.</p>
-          <ChangePasswordForm onDone={() => success('Password changed')} />
-        </section>
-      )}
-
-      {user.isDemo ? (
-        <p className={`${hintClass} lg:col-span-2`}>Push notifications are disabled for demo accounts.</p>
-      ) : (
-        <PushSettings />
-      )}
-
-      {user.role === 'mentee' && !user.isDemo && <ChangeMentorSection user={user} />}
+      <div className="space-y-6 min-w-0">
+        <InstallCard />
+        {user.isDemo ? (
+          <p className={`p-5 sm:p-6 ${panelClass} ${hintClass}`}>
+            Demo accounts are shared, so they can’t be renamed or deleted, and push notifications are disabled.
+          </p>
+        ) : (
+          <>
+            <PushSettings />
+            <FileSpaceCard />
+            {inMentorsGroup && (
+              <section className={`p-5 sm:p-6 ${panelClass}`}>
+                <h2 className="text-lg font-semibold">Switch to another mentor</h2>
+                <p className={`${hintClass} mt-1 mb-4`}>
+                  You leave your current group as soon as you send the request. Your personal tasks stay.
+                </p>
+                <JoinCodeForm label="New mentor's group code" />
+              </section>
+            )}
+            <DangerZone />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -75,51 +87,5 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
       <dt className="text-muted">{label}</dt>
       <dd className={`text-right break-all font-medium ${mono ? 'font-mono tracking-wide text-primary-ink' : ''}`}>{value}</dd>
     </div>
-  );
-}
-
-/** If a mentee wants to switch to another mentor: enters the new code and waits until the new mentor approves */
-function ChangeMentorSection({ user }: { user: User }) {
-  const { setUser } = useAuth();
-  const { error, confirm } = useFeedback();
-  const [code, setCode] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = await confirm({
-      title: 'Switch mentor?',
-      message: `You will immediately lose access to the tasks of your current mentor${user.mentorName ? ` (${user.mentorName})` : ''}. You will wait for approval until the new mentor accepts you.`,
-      confirmText: 'Yes, switch',
-      danger: true,
-    });
-    if (!ok) return;
-
-    setLoading(true);
-    try {
-      const { data } = await api.post<User>('/auth/join-mentor', { code });
-      setUser(data); // status becomes "pending"; the route guard redirects to the waiting page
-    } catch (err) {
-      error(getErrorMessage(err));
-      setLoading(false);
-    }
-  };
-
-  return (
-    <section className={`p-5 sm:p-6 lg:col-span-2 ${panelClass}`}>
-      <h2 className="text-lg font-semibold">Switch to another mentor</h2>
-      <p className={`${hintClass} mt-1 mb-4`}>Only use this if you have agreed it with your coordinator.</p>
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-56">
-          <label htmlFor="new-mentor-code" className={labelClass}>New mentor's group code</label>
-          <input id="new-mentor-code" type="text" required maxLength={40} autoComplete="off" spellCheck={false}
-            value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="GRP-7KQ2-X9PA"
-            autoCapitalize="characters" className={`${inputClass} font-mono tracking-wide`} />
-        </div>
-        <button type="submit" disabled={loading} className={`max-sm:w-full ${secondaryButtonClass}`}>
-          {loading ? 'Please wait...' : 'Send join request'}
-        </button>
-      </form>
-    </section>
   );
 }

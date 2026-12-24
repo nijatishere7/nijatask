@@ -52,7 +52,7 @@ export const PUSH_TITLES: Record<NotificationType, string> = {
   join_rejected: 'Request declined',
   removed_from_group: 'You were removed from the group',
   comment: 'New comment',
-  password_reset: 'Password reset code',
+  group_closed: 'Group closed',
 };
 
 /** The page a notification opens (same rule as NotificationBell on the client) */
