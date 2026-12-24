@@ -18,7 +18,8 @@ export function JoinCodeForm({ label }: { label: string }) {
     <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
       <div className="flex-1 min-w-56">
         <label htmlFor="group-code" className={labelClass}>{label}</label>
-        <input id="group-code" type="text" required maxLength={200} autoComplete="off" spellCheck={false}
+        {/* Long enough for a whole message with the invite link in it */}
+        <input id="group-code" type="text" required maxLength={4000} autoComplete="off" spellCheck={false}
           value={code} onChange={(e) => setCode(groupCodeFrom(e.target.value))} placeholder="GRP-7KQ2-X9PA"
           autoCapitalize="characters" autoFocus={hash === '#group-code'} className={`${inputClass} font-mono tracking-wide`} />
       </div>

@@ -23,4 +23,16 @@ describe('uploadFile', () => {
     await expect(uploadFile(new File(['x'], 'photo.png'), () => {}, controller.signal)).rejects.toThrow('Upload of "photo.png" was cancelled');
     expect(send).not.toHaveBeenCalled();
   }, 1000);
+
+  it('cancelling does not wait for the answer to the signature request', async () => {
+    const controller = new AbortController();
+    // As in axios: the request ends when its signal is aborted, here the server never answers
+    vi.spyOn(api, 'post').mockImplementation(
+      (_url, _data, config) => new Promise((_resolve, reject) => config?.signal?.addEventListener?.('abort', () => reject(new Error('canceled'))))
+    );
+
+    const upload = uploadFile(new File(['x'], 'photo.png'), () => {}, controller.signal);
+    controller.abort();
+    await expect(upload).rejects.toThrow('Upload of "photo.png" was cancelled');
+  }, 1000);
 });

@@ -175,6 +175,22 @@ describe('leaving a group', () => {
     assert.deepEqual(told.map((n) => n.text), ['Leaver left your group']);
   });
 
+  test('nothing of the group is left in the list or the archive, so a solo user needs no filter for it', async () => {
+    const mentor = await newGroup();
+    const mentee = await person('Finisher');
+    await join(mentee, mentor.code);
+    await approve(mentor, mentee);
+    const taskId = await newTask(mentor, { title: 'Long ago', type: 'group' });
+    await Task.updateOne({ _id: taskId }, { $set: { deadline: new Date(Date.now() - 30 * 24 * 3600_000) } });
+    await TaskProgress.updateOne({ taskId, menteeId: mentee.user._id }, { $set: { status: 'done' } });
+    const archive = async () => (await api('GET', '/tasks?archive=1', undefined, mentee.token)).body.map((t: { title: string }) => t.title);
+    assert.deepEqual(await archive(), ['Long ago']);
+
+    await api('POST', '/group/leave', undefined, mentee.token);
+    assert.deepEqual(await archive(), []);
+    assert.deepEqual(await titles(mentee), []);
+  });
+
   test('leaving while pending cancels the request quietly', async () => {
     const mentor = await newGroup();
     const mentee = await person('Shy');

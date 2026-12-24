@@ -160,6 +160,12 @@ export function TasksPage() {
   // Hints for a new user. The offer to install waits until they have started
   const [stepsClosed, closeSteps] = useDismissed('first-steps');
   const [installClosed, closeInstall] = useDismissed('install');
+  // The closed hint takes the focused button with it: keyboard users go on from the list
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const closeHint = (close: () => void) => {
+    close();
+    listTitle.current?.focus({ preventScroll: true });
+  };
   const stepsPossible = !stepsClosed && !user.isDemo && isSolo(user) && user.mentorLinkStatus !== 'pending';
   const showSteps = stepsPossible && !loading && !failed && tasks.length === 0 && archivedCount === 0;
 
@@ -233,13 +239,13 @@ export function TasksPage() {
     <>
       <h1 className="sr-only">Tasks</h1>
       {showSteps ? (
-        <FirstSteps onAddTask={openForm} onClose={closeSteps} />
+        <FirstSteps onAddTask={openForm} onClose={() => closeHint(closeSteps)} />
       ) : stepsPossible && loading ? (
         <div className={`h-40 animate-pulse motion-reduce:animate-none ${panelClass}`} aria-hidden />
       ) : (
         <>
           {!failed && <StatsCards tasks={tasks} user={user} now={now} archivedCount={archivedCount} section={section} onSection={setSection} />}
-          {!installClosed && !user.isDemo && <InstallHint onClose={closeInstall} />}
+          {!installClosed && !user.isDemo && <InstallHint onClose={() => closeHint(closeInstall)} />}
         </>
       )}
 
@@ -261,7 +267,7 @@ export function TasksPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <section className="order-1 lg:order-2 lg:col-span-2 space-y-4" aria-labelledby="task-list-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="task-list-title" className="text-lg font-semibold">Tasks</h2>
+            <h2 ref={listTitle} id="task-list-title" tabIndex={-1} className="text-lg font-semibold">Tasks</h2>
             {/* Equal columns on phones: same width as the search field and does not break at 320px */}
             {typeFilters.length > 0 && (
               <div className="grid grid-flow-col auto-cols-fr w-full sm:w-auto sm:flex gap-1 p-1 rounded-lg bg-surface-2 border border-line" role="group" aria-label="Filter by type">

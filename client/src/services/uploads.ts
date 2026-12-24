@@ -41,6 +41,8 @@ interface SignResponse extends Permission {
   fields: Record<string, string>;
 }
 
+const cancelled = (file: File) => new Error(`Upload of "${file.name}" was cancelled`);
+
 /** By chosen file, so that a retry of the same one does not take up space again */
 const permissions = new WeakMap<File, SignResponse>();
 
@@ -56,9 +58,11 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
     // Before the request: the hour of the signature starts a little later
     const askedAt = Date.now();
     try {
-      const { data } = await api.post<Omit<SignResponse, 'askedAt'>>('/uploads/sign', { name: file.name, size: file.size, mime: file.type });
+      const { data } = await api.post<Omit<SignResponse, 'askedAt'>>('/uploads/sign', { name: file.name, size: file.size, mime: file.type }, { signal });
       return { ...data, askedAt };
     } catch (err) {
+      // If the server had already reserved the space, its daily cleanup frees it
+      if (signal?.aborted) throw cancelled(file);
       throw new Error(getErrorMessage(err, `Could not upload "${file.name}"`), { cause: err });
     }
   };
@@ -67,9 +71,8 @@ export const uploadFile = async (file: File, onProgress: (percent: number) => vo
 };
 
 const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<void> => {
-  const cancelled = () => new Error(`Upload of "${file.name}" was cancelled`);
-  // Cancelled while the signature was requested: aborting a request that was not sent fires no event
-  if (signal?.aborted) throw cancelled();
+  // Cancelled just as the signature arrived: aborting a request that was not sent fires no event
+  if (signal?.aborted) throw cancelled(file);
 
   const form = new FormData();
   Object.entries(sign.fields).forEach(([k, v]) => form.append(k, v));
@@ -107,7 +110,7 @@ const sendFile = async (file: File, sign: SignResponse, onProgress: (percent: nu
     };
     xhr.onabort = () => {
       done();
-      reject(stalled ? new Error(`Could not upload "${file.name}": the connection did not respond for 1 minute. Try again`) : cancelled());
+      reject(stalled ? new Error(`Could not upload "${file.name}": the connection did not respond for 1 minute. Try again`) : cancelled(file));
     };
     signal?.addEventListener('abort', onCancel);
     xhr.send(form);

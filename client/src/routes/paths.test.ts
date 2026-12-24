@@ -52,6 +52,19 @@ describe('groupCodeFrom', () => {
     expect(groupCodeFrom(' https://nijatask.example/join/grp-7kq2-x9pa?utm=chat ')).toBe('GRP-7KQ2-X9PA');
   });
 
+  it('finds the link in a pasted message', () => {
+    for (const message of [
+      'Join my group: https://nijatask.example/join/GRP-7KQ2-X9PA.',
+      '(https://nijatask.example/join/GRP-7KQ2-X9PA), see you there!',
+      '"https://nijatask.example/join/grp-7kq2-x9pa"',
+      `${'Hello everybody. '.repeat(50)}https://nijatask.example/join/GRP-7KQ2-X9PA`,
+      // A one-line field drops the line breaks of the pasted text
+      'https://nijatask.example/join/GRP-7KQ2-X9PASee you there',
+    ]) {
+      expect(groupCodeFrom(message)).toBe('GRP-7KQ2-X9PA');
+    }
+  });
+
   it('leaves a typed code as it is, in capitals', () => {
     expect(groupCodeFrom('grp-7kq2')).toBe('GRP-7KQ2');
     expect(groupCodeFrom('')).toBe('');
