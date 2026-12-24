@@ -73,10 +73,10 @@ export function WelcomePage() {
     ? slow ? 'Waking up the server. The first load can take a minute.' : 'Loading sign-in…'
     : pending
     ? slow ? 'Waking up the server. This can take a minute.' : 'Signing in…'
-    : '';
+    : 'Use your Google account to get started.';
 
   return (
-    <WelcomeLayout>
+    <WelcomeLayout status={status}>
       {sessionExpired && !error && <div role="status" className={noticeBoxClass}>Your session has expired, please sign in again.</div>}
       {accountDeleted && !error && <div role="status" className={noticeBoxClass}>Your account was deleted.</div>}
       {error && <div className={errorBoxClass} role="alert">{error}</div>}
@@ -99,14 +99,13 @@ export function WelcomePage() {
       ) : (
         <Problem text={`Sign-in isn't available right now.${orDemo || ' Please try again later.'}`} />
       )}
-      {/* The line keeps its place, so nothing moves when it fills */}
-      <p role="status" className={`${hintClass} min-h-5 mt-1 text-center text-balance`}>{status}</p>
       {options?.googleClientId && isInAppBrowser(navigator.userAgent) && (
-        <p className={`${hintClass} text-center text-balance`}>If Google sign-in doesn't work here, open this page in your browser.</p>
+        <p className={`${hintClass} mt-2 text-center text-balance`}>If Google sign-in doesn't work here, open this page in your browser.</p>
       )}
 
       {demo && (
-        <section aria-labelledby="demo-heading" className="mt-3 pt-5 border-t border-divider">
+        <section aria-labelledby="demo-heading">
+          <p className="my-4 flex items-center gap-3 text-xs font-medium text-muted before:h-px before:flex-1 before:bg-divider after:h-px after:flex-1 after:bg-divider">OR</p>
           <h3 id="demo-heading" className="text-sm font-semibold">Try the demo</h3>
           <p className={`${hintClass} mt-1 mb-3`}>No sign-up needed. The demo accounts are shared and reset every 24 hours.</p>
           <div className="grid grid-cols-2 gap-2">
@@ -117,11 +116,11 @@ export function WelcomePage() {
       )}
 
       {/* For both ways in, Google and the demo */}
-      <p className={`${hintClass} mt-4 text-center text-balance`}>
+      <p className="mt-5 text-center text-xs text-balance text-muted">
         By continuing you agree to the <Link to={PATHS.terms} state={{ from }} className={linkClass}>Terms</Link> and{' '}
         <Link to={PATHS.privacy} state={{ from }} className={linkClass}>Privacy notice</Link>.
       </p>
-      <p className={`${hintClass} mt-2 text-center`}>
+      <p className="mt-2 text-center text-xs text-muted">
         New here? Read the <Link to={PATHS.guide} state={{ from }} className={`inline-block ${tapAreaClass} ${linkClass}`}>guide</Link>.
       </p>
     </WelcomeLayout>
@@ -135,7 +134,7 @@ const FEATURES = [
 ];
 
 /** Laptop: what the app is on the left, the sign-in card on the right. Phone and tablet: one column, with the card before the features. */
-function WelcomeLayout({ children }: { children: ReactNode }) {
+function WelcomeLayout({ status, children }: { status: string; children: ReactNode }) {
   return (
     <main className="min-h-dvh bg-ground text-ink flex items-center justify-center px-4 py-6 lg:py-12 safe-x">
       {/* The card spans both rows: the introduction sits at the bottom of its row and the features at the top of theirs, so together they are centred beside it */}
@@ -148,7 +147,9 @@ function WelcomeLayout({ children }: { children: ReactNode }) {
           <p className="mt-1.5 text-sm text-muted lg:mt-4 lg:text-base">Free to use, on your own or with a group.</p>
         </div>
         <section aria-labelledby="sign-in-heading" className={`p-5 sm:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center ${panelClass}`}>
-          <h2 id="sign-in-heading" className="mb-4 text-lg font-semibold tracking-[-0.01em]">Sign in</h2>
+          <h2 id="sign-in-heading" className="text-lg font-semibold tracking-[-0.01em]">Sign in</h2>
+          {/* Says what to do, and what is happening while the server answers: the line is always there, so the card does not jump */}
+          <p role="status" className={`${hintClass} mt-0.5 mb-4 max-[359px]:text-xs max-[359px]:leading-5`}>{status}</p>
           {children}
         </section>
         <ul className="max-lg:mx-auto space-y-2.5 text-sm max-[359px]:text-xs text-muted lg:space-y-4 lg:self-start lg:text-base lg:text-ink">
