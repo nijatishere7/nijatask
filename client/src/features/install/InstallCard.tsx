@@ -16,14 +16,14 @@ export function InstallCard() {
 
   return (
     <section className={`p-5 sm:p-6 ${panelClass}`}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Download aria-hidden className="size-5 text-primary-ink" />
             Install the app
           </h2>
           {way === 'share-menu' && <p className="mt-1 text-sm font-medium"><ShareMenuSteps /></p>}
-          <p className={`${hintClass} mt-1`}>NijaTask gets its own icon and opens in its own window, like any other app.</p>
+          <p className={`${hintClass} mt-1`}>Nijatask gets its own icon and opens in its own window, like any other app.</p>
         </div>
         {way === 'dialog' && (
           <button type="button" onClick={install} className={primaryButtonClass}>Install</button>

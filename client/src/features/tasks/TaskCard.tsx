@@ -3,7 +3,8 @@ import { CheckCircle2, ChevronDown, Clock, Copy, Pencil, Trash2 } from 'lucide-r
 import api, { getErrorMessage } from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { formatDeadline, isoToLocalInput, localInputToIso } from '../../utils/datetime';
-import { iconButtonClass, inputClass, labelClass, smallPrimaryButtonClass, smallSecondaryButtonClass, tapAreaClass } from '../../components/ui';
+import { iconButtonClass, inputClass, labelClass, smallPrimaryButtonClass, smallSecondaryButtonClass, tapAreaClass, textareaClass } from '../../components/ui';
+import { Select } from '../../components/Select';
 import type { AttachmentRef, MenteeProgress, TaskItem, TaskStatus, User } from '../../types';
 import { AttachmentList } from '../attachments/AttachmentList';
 import { AttachmentPicker } from '../attachments/AttachmentPicker';
@@ -294,7 +295,7 @@ function TaskEditForm({ task, mentees, onCancel, onSave }: EditProps) {
       </div>
       <div>
         <label htmlFor={`${id}-note`} className={labelClass}>Short note / link</label>
-        <textarea id={`${id}-note`} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
+        <textarea id={`${id}-note`} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={textareaClass} />
       </div>
       <DeadlineField id={`${id}-deadline`} label="Deadline" value={deadline} onChange={setDeadline} />
       <AttachmentPicker draft={files} id={`${id}-files`} label="Materials" />
@@ -302,12 +303,12 @@ function TaskEditForm({ task, mentees, onCancel, onSave }: EditProps) {
       {mentees.length > 0 && (
         <div>
           <label htmlFor={`${id}-mentee`} className={labelClass}>Mentee</label>
-          <select id={`${id}-mentee`} value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}
-            aria-describedby={`${id}-mentee-hint`} className={inputClass}>
+          <Select id={`${id}-mentee`} value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}
+            aria-describedby={`${id}-mentee-hint`}>
             {mentees.map((m) => (
               <option key={m.menteeId} value={m.menteeId}>{m.fullName}</option>
             ))}
-          </select>
+          </Select>
           <p id={`${id}-mentee-hint`} className="mt-1.5 text-sm text-muted">The mentee cannot be changed once they have submitted work.</p>
         </div>
       )}

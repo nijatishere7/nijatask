@@ -367,7 +367,7 @@ describe('a full database', () => {
       await api('POST', `/tasks/${group._id}/comments`, { text: 'hello' }, mentee.token),
       await api('POST', `/tasks/${group._id}/comments`, { text: 'hello', menteeId: mentee.id }, mentor.token),
     ]) {
-      assert.deepEqual([r.status, r.body.message], [503, 'NijaTask is full right now. Please try again later.']);
+      assert.deepEqual([r.status, r.body.message], [503, 'Nijatask is full right now. Please try again later.']);
     }
     assert.equal(await Notification.countDocuments(), before);
     // Who may not do it still hears why

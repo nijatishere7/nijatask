@@ -8,7 +8,7 @@ export function TermsPage() {
   return (
     <DocLayout title="Terms" subtitle={`Last updated: ${UPDATED}`}>
       <p>
-        These are the rules for using NijaTask, with an account or in the demo. By using it you agree to them. "The app" means NijaTask.
+        These are the rules for using Nijatask, with an account or in the demo. By using it you agree to them. "The app" means Nijatask.
       </p>
 
       <DocSection title="Who can use it">
@@ -30,7 +30,7 @@ export function TermsPage() {
       <DocSection title="Groups">
         <p>
           Mentors decide who joins their group and can remove people from it. If a mentor deletes a task or closes the group, the work on it is
-          deleted for everyone. NijaTask does not check who mentors are or what they ask for.
+          deleted for everyone. Nijatask does not check who mentors are or what they ask for.
         </p>
       </DocSection>
 
@@ -43,7 +43,7 @@ export function TermsPage() {
 
       <DocSection title="A free service without guarantees">
         <ul className={docListClass}>
-          <li>NijaTask costs nothing and is offered as it is. It can be slow, unavailable or have errors, and data can be lost.</li>
+          <li>Nijatask costs nothing and is offered as it is. It can be slow, unavailable or have errors, and data can be lost.</li>
           <li>There are limits, for example on tasks, group size and files. They are in the <DocLink to={PATHS.guide}>guide</DocLink> and can change. New sign-ups, uploads, tasks, comments and submissions can be paused.</li>
           <li>The service can change or stop. Keep your own copies of what matters to you.</li>
         </ul>
@@ -59,7 +59,7 @@ export function TermsPage() {
       <DocSection title="Ending it">
         <ul className={docListClass}>
           <li>You can stop at any time and delete your account on the Profile page.</li>
-          <li>The person running NijaTask can block or delete an account that breaks these rules, and remove its content.</li>
+          <li>The person running Nijatask can block or delete an account that breaks these rules, and remove its content.</li>
         </ul>
       </DocSection>
 
@@ -68,7 +68,7 @@ export function TermsPage() {
       </DocSection>
 
       <DocSection title="Contact">
-        <p>To ask a question or report abuse, get in touch with the person running NijaTask.</p>
+        <p>To ask a question or report abuse, get in touch with the person running Nijatask.</p>
         <Contact />
       </DocSection>
     </DocLayout>

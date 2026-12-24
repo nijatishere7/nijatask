@@ -3,7 +3,7 @@ import { Check, Plus, RotateCcw, Users, X } from 'lucide-react';
 import api from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
 import { formatDeadline } from '../../utils/datetime';
-import { inputClass, smallPrimaryButtonClass, smallSecondaryButtonClass } from '../../components/ui';
+import { textareaClass, smallPrimaryButtonClass, smallSecondaryButtonClass } from '../../components/ui';
 import type { Assignee, TaskItem } from '../../types';
 import { LinkifiedText } from './LinkifiedText';
 import { LateBadge } from './MenteeProgressPanel';
@@ -118,7 +118,7 @@ function ReviewForm({
       <label htmlFor={id} className="block text-sm font-medium">
         Feedback for {menteeName} <span className="font-normal text-muted">(required when requesting changes)</span>
       </label>
-      <textarea id={id} rows={2} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} className={inputClass} />
+      <textarea id={id} rows={2} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} className={textareaClass} />
       {(snippets.length > 0 || canSave) && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Saved feedback snippets" role="group">
           {snippets.map((sn) => (

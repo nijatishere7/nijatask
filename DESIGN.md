@@ -1,5 +1,5 @@
 ---
-name: NijaTask
+name: Nijatask
 description: Mentor–mentee task, submission and progress tracker in indigo and amber.
 colors:
   ground: "#f6f7fb"
@@ -184,10 +184,10 @@ components:
     textColor: "{colors.on-accent}"
     typography: "{typography.caption}"
     rounded: "{rounded.full}"
-    height: "20px"
+    height: "16px"
 ---
 
-# Design System: NijaTask
+# Design System: Nijatask
 
 ## Overview
 
@@ -205,7 +205,7 @@ Rejected outright: the dark-slate dashboard with neon status pills, rows of stat
 - Amber for attention (in review, changes requested, due soon, pending joins, unread counts); red only for overdue and delete.
 - Flat surfaces, 1px hairline borders, 8px controls, 12px panels.
 - System sans throughout, tabular numerals for every date and count.
-- Typeset wordmark "NijaTask": "Nija" in ink, "Task" in indigo. The mark is a white check on a rounded indigo square (`client/public/favicon.svg`, the source of the PWA icons).
+- Typeset wordmark "Nijatask" in ink. The mark is a white check on a rounded indigo square (`client/public/favicon.svg`, the source of the PWA icons).
 - Plain English, sentence case; deadlines are "Deadline".
 
 ## Colors
@@ -253,7 +253,7 @@ Every text pairing (ink, muted, on-primary, primary-ink, accent-ink, on-accent o
 
 ### Hierarchy
 - **Display** (700, 1.5rem, tracking -0.02em): single page title on the welcome and join pages and the text pages (guide, privacy, terms).
-- **Wordmark** (700, 1.25rem in the top bar, 1.5rem above auth cards, tracking -0.02em): "Nija" in `ink`, "Task" in `primary-ink`.
+- **Wordmark** (700, 1.25rem in the top bar, 1.5rem on text pages, 1.875-2.25rem with an icon above auth cards, tracking -0.02em): in `ink`.
 - **Headline** (600, 1.125rem): section headings such as "Tasks", "New task", "Group code", "Mentee progress".
 - **Title** (600, 1rem): task titles in cards, dialog titles.
 - **Body** (400, 0.875rem): almost all running text, notes, feedback, inputs. Notes cap at 70ch.
@@ -270,8 +270,8 @@ Every text pairing (ink, muted, on-primary, primary-ink, accent-ink, on-accent o
 Single centred column, max width 72rem (`max-w-6xl`), 16px side padding, 24px vertical gap between page sections. Spacing follows a 4px base: 6px icon-text gaps, 8 and 12px inside components, 16-20px panel padding (24-32px on auth cards), 24px between columns.
 
 - **Top bar:** sticky, white, hairline bottom border. Laptop: wordmark, nav, bell, name/role, logout in one row. Phone: row one wordmark + bell + logout, row two the nav.
-- **Tasks page:** status strip across the full width; below it a 3-column grid on `lg` (1024px and up): create form 1/3 on the left (sticky under the bar), filter + task list 2/3 on the right. On phone the order flips: **task list first, create form after it.**
-- **Welcome and join pages:** wordmark above a single 28rem panel, centred vertically. The welcome panel holds, in this order: title, Google's own button, one status line that keeps its place, the demo below a hairline (two secondary buttons side by side), the consent line, and links to Privacy, Terms and Guide. It fits a 375 x 667 phone without scrolling.
+- **Tasks page:** status strip across the full width; below it a 3-column grid on `lg` (1024px and up): create form 1/3 on the left, filter + task list 2/3 on the right. On phone the order flips: **task list first, create form after it.**
+- **Welcome and join pages:** wordmark above a single 28rem panel, centred vertically. The welcome panel holds, in this order: title, Google's own button, one status line that keeps its place, the demo below a hairline (two secondary buttons side by side), the consent line with links to Terms and Privacy, and a link to the guide. It fits a 375 x 667 phone without scrolling.
 - **Text pages (guide, privacy, terms):** wordmark and a back link above one 42rem panel; 1rem section headings, 0.875rem text capped at 65ch.
 - **My group:** stacked panels: group code + pending joins + mentee chips, then the per-mentee progress list (name, bar, percent, "x / y approved").
 - Breakpoints: `sm` 640px (top bar to one row, user name shown), `md` 768px (status strip to one row), `lg` 1024px (two-column tasks).
@@ -368,7 +368,7 @@ Soft, consistent corners: 8px (`lg`) on every control (buttons, inputs, selects,
 - **Do** put `tabular-nums` on every date, time, count and percent.
 - **Do** write plain, friendly English in sentence case ("Share the code with your mentees", "Log in"), and label deadlines "Deadline".
 - **Do** show the task list before the create form on phone.
-- **Do** keep the wordmark typeset: "NijaTask", bold, "Nija" in ink, "Task" in indigo.
+- **Do** keep the wordmark typeset: "Nijatask", bold, in ink.
 
 ### Don't:
 - **Don't** build rows of big-number stat tiles or KPI cards.

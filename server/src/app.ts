@@ -102,7 +102,7 @@ export const createApp = () => {
   // Monitoring (UptimeRobot, Render health check): the database connection is checked too, 503 if it is down
   app.get('/api/health', (_req, res) => {
     const dbUp = mongoose.connection.readyState === 1;
-    res.status(dbUp ? 200 : 503).json({ status: dbUp ? 'ok' : 'error', db: dbUp ? 'ok' : 'down', app: 'NijaTask API' });
+    res.status(dbUp ? 200 : 503).json({ status: dbUp ? 'ok' : 'error', db: dbUp ? 'ok' : 'down', app: 'Nijatask API' });
   });
 
   // Unexpected browser errors end up in the server log (no sign-in required: the error may happen on the login page too)

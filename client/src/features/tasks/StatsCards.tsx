@@ -67,7 +67,7 @@ export function StatsCards({ tasks, user, now, archivedCount = 0, section, onSec
               {/* Short name on phones, full name on wide screens */}
               <span className="sm:hidden">{label}</span>
               <span className="hidden sm:inline">{long}</span>
-              <span className={`nums min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold inline-flex items-center justify-center ${
+              <span className={`nums min-w-4 h-4 px-1 rounded-full text-[11px] leading-none font-semibold inline-flex items-center justify-center ${
                 empty ? 'bg-surface-2 text-muted' : pressed ? TONE[tone].solid : TONE[tone].badge
               }`}>
                 {n}

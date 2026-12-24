@@ -9,7 +9,7 @@ const USAGE = 'npm run backup [-- --out <folder>]';
 // Writes the whole database to a single .json.gz file (Atlas M0 has no automatic backups)
 runCli(USAGE, { out: { type: 'string' } }, async (values) => {
   // Default: the home folder, outside the project. If the project sits in a synced folder such as OneDrive, the backup (names, emails, tasks) must not end up in the cloud
-  const dir = path.resolve(typeof values.out === 'string' ? values.out : path.join(os.homedir(), 'NijaTask-backups'));
+  const dir = path.resolve(typeof values.out === 'string' ? values.out : path.join(os.homedir(), 'Nijatask-backups'));
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const file = path.join(dir, `nijatask-backup-${stamp}.json.gz`);
 

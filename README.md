@@ -1,4 +1,4 @@
-# NijaTask
+# Nijatask
 
 A task tracker for one person or a group: keep your own tasks, or create a group where mentors assign work, mentees submit it, mentors review it, and everyone sees progress at a glance.
 

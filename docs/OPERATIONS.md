@@ -1,4 +1,4 @@
-# NijaTask Operations
+# Nijatask Operations
 
 Checks, CLI scripts and production setup. For the project overview, see the [README](../README.md).
 
@@ -42,7 +42,7 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 | `npm run delete-user -- --email name@example.com [--yes]` | Deletes a user, their tasks and their files; a mentor's group is closed first. Without `--yes` it only previews |
 | `npm run report [-- --out report.csv]` | Progress by group, optional CSV |
 | `npm run cleanup-files [-- --yes]` | Deletes Cloudinary files that are not linked to anything (older than 24 hours) or too large, and corrects the space each user takes up; without `--yes` it only previews |
-| `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/NijaTask-backups/nijatask-backup-*.json.gz` (outside the project) |
+| `npm run backup [-- --out <dir>]` | Writes the whole DB to `~/Nijatask-backups/nijatask-backup-*.json.gz` (outside the project) |
 | `npm run restore -- --file <path> [--yes]` | Restores a backup; without `--yes` it only previews |
 | `npm run seed-demo [-- --confirm <db-name>]` | Replaces the demo accounts and their data with a fresh seed; real accounts are not touched (see Demo mode) |
 | `npm run reset-all [-- --confirm <db-name>]` | **Deletes everything** (see note) |
@@ -142,7 +142,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - If empty, file upload is hidden.
 - Limits (`server/src/config/limits.ts`): 10 MB for an image or document, 20 MB for a video, 50 MB of files and 20 uploads per hour for each user, no ZIP files.
-- Attaching a file makes the server look it up through the Cloudinary Admin API, whose hourly allowance all users share. Each Google account gets 40 look-ups per hour, then 429; deleting the NijaTask account does not reset them. If Cloudinary does not answer, the user gets a 503 and the log has a `[storage]` line.
+- Attaching a file makes the server look it up through the Cloudinary Admin API, whose hourly allowance all users share. Each Google account gets 40 look-ups per hour, then 429; deleting the Nijatask account does not reset them. If Cloudinary does not answer, the user gets a 503 and the log has a `[storage]` line.
 - When a mentee is no longer in a group, the files they handed in there stay and keep counting towards their 50 MB. Nothing is deleted automatically: the "Files" card on the Profile page shows how much space they take up and has a button to delete them. This also removes them for the former mentor.
 - Uploads pause for everybody (503) while 80% of the Cloudinary allowance is used. The server asks Cloudinary once an hour; if that fails, uploads stay open and the log has a `[capacity]` line.
 - Cloudinary cannot limit the size of a direct upload. It reports each upload to `POST https://<server>/api/internal/cloudinary` (signed with the API secret), and the server deletes a file that is too large. The address comes from `RENDER_EXTERNAL_URL`, which Render sets by itself; nothing has to be configured in Cloudinary. On a local machine there are no reports, and the daily cleanup does the job.
@@ -195,7 +195,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - Network Access: allow Render's outbound IPs (service → Connect → Outbound).
 - Add your own IP temporarily while running scripts.
 - Use a strong DB user password.
-- Atlas M0 holds 512 MB. From 80% on, new accounts, tasks, comments and submissions are refused (503, "NijaTask is full right now. Please try again later."). Reading, reviewing, editing, leaving, deleting and the demo reset still work. The server checks the size every 10 minutes at most; if that fails, nothing is refused and the log has a `[capacity]` line.
+- Atlas M0 holds 512 MB. From 80% on, new accounts, tasks, comments and submissions are refused (503, "Nijatask is full right now. Please try again later."). Reading, reviewing, editing, leaving, deleting and the demo reset still work. The server checks the size every 10 minutes at most; if that fails, nothing is refused and the log has a `[capacity]` line.
 - What one person can fill is limited (`server/src/config/limits.ts`, `server/src/models/TaskProgress.ts`): 500 tasks per user, 50 mentees and 50 requests per group, the last 8 history steps and 25 comments for each mentee on a task (under 150 KB in all), and about 200 notifications per user (the oldest go first, and all go after 60 days).
 
 ### Backups
@@ -206,7 +206,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
   cd server; npm run backup
   ```
 
-- The file goes to `NijaTask-backups` in your home folder, outside the project. Check that the printed counts look right, and keep the last few files.
+- The file goes to `Nijatask-backups` in your home folder, outside the project. Check that the printed counts look right, and keep the last few files.
 - **Never commit a backup.** The repository is public. With `--out`, choose a folder outside it (git ignores only `backups/`).
 - Uploaded files are not in the backup, only the references to them.
 - To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs. A restore **replaces** the current data: everything newer than the backup is lost, new accounts too. Run `npm run backup` first. It also brings back accounts that were deleted after the backup was made.

@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('NijaTask error:', error, info.componentStack);
+    console.error('Nijatask error:', error, info.componentStack);
     reportError(error);
   }
 

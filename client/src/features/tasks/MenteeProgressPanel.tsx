@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, RotateCcw, Send, Undo2 } from 'lucide-react';
 import api from '../../services/api';
 import { formatDeadline } from '../../utils/datetime';
-import { inputClass, smallPrimaryButtonClass, smallSecondaryButtonClass } from '../../components/ui';
+import { textareaClass, smallPrimaryButtonClass, smallSecondaryButtonClass } from '../../components/ui';
 import type { Attachment, AttachmentRef, Progress, TaskItem } from '../../types';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useCurrentUser } from '../../context/AuthContext';
@@ -242,7 +242,7 @@ function SubmitForm({ taskId, initialValue, initialFiles, resubmit, lateWarning,
         placeholder="A link to the work (Google Docs, GitHub, etc.) or a short description"
         aria-describedby={`${id}-hint`}
         autoFocus={initialValue.trim() === '' && restored === null}
-        className={inputClass}
+        className={textareaClass}
       />
       {restored !== null && <p className="text-sm text-muted">Your unfinished note was restored.</p>}
       <AttachmentPicker draft={files} id={`${id}-files`} label="Work files" />

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { defaultDeadlineInput, formatDeadline, formatLocalDate, formatRelative, isoToLocalInput, localInputToIso } from './datetime';
+import { defaultDeadlineInput, formatDeadline, formatLocalDate, formatRelative, formatShortDate, isoToLocalInput, localInputToIso } from './datetime';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -26,6 +26,11 @@ describe('local time <-> ISO', () => {
   test('date is written with the weekday', () => {
     expect(formatLocalDate('2026-12-11')).toBe('Friday, 11 December 2026');
     expect(formatLocalDate('2026-12-13')).toBe('Sunday, 13 December 2026');
+  });
+
+  test('the short date has a 3-letter weekday and month', () => {
+    expect(formatShortDate('2026-12-26')).toBe('Sat, 26 Dec 2026');
+    expect(formatShortDate('2026-09-30')).toBe('Wed, 30 Sep 2026');
   });
 });
 

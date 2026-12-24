@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { MONTHS, formatLocalDate } from '../../utils/datetime';
+import { MONTHS, formatLocalDate, formatShortDate } from '../../utils/datetime';
 import { iconButtonClass, labelClass } from '../../components/ui';
 
 // 24-hour time: hour and minute are picked separately, no AM/PM. 59 = end of day (23:59)
@@ -144,7 +144,7 @@ export function DeadlineField({ id, label, value, onChange, minDate }: Props) {
           className={`w-full min-w-0 flex items-center gap-2 px-3 py-2.5 rounded-lg bg-surface border text-sm text-left cursor-pointer transition-colors hover:border-primary-ink ${open ? 'border-primary-ink' : 'border-line-strong'
             }`}>
           <CalendarDays className="w-4 h-4 shrink-0 text-primary-ink" aria-hidden />
-          <span className={`nums min-w-0 tracking-tight ${date ? 'text-ink' : 'text-muted'}`}>{date ? formatLocalDate(date) : 'Pick a date'}</span>
+          <span className={`nums min-w-0 whitespace-nowrap tracking-tight ${date ? 'text-ink' : 'text-muted'}`}>{date ? formatShortDate(date) : 'Pick a date'}</span>
           <span className="ml-auto flex items-center gap-2 shrink-0">
             <span className="nums font-semibold text-ink border-l border-divider pl-2.5">{time}</span>
             <ChevronDown className={`w-4 h-4 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
