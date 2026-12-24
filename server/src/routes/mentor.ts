@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Types } from 'mongoose';
-import User, { type MentorLinkStatus } from '../models/User';
+import User, { type MentorLinkStatus, type UserDoc } from '../models/User';
 import { protect, requireRole, currentUser, type AuthRequest } from '../middleware/auth';
 import { HttpError, objectId, parse } from '../utils/http';
 import { generateUniqueInviteCode } from '../utils/codes';
@@ -37,21 +37,22 @@ router.get('/mentees', async (req: AuthRequest, res) => {
   });
 });
 
-const findMyMentee = async (mentorId: Types.ObjectId, menteeId: string, statuses: MentorLinkStatus[]) => {
-  const mentee = await User.findOne({
-    _id: menteeId,
-    role: 'mentee',
-    mentorId,
-    mentorLinkStatus: { $in: statuses },
-  });
-  if (!mentee) throw new HttpError(404, 'Mentee not found');
-  return mentee;
+/** Ends the link in one write, so a mentee who has just moved to another mentor keeps the new one. Returns the mentee as they were. */
+const unlinkMentee = async (mentorId: Types.ObjectId, menteeId: string, statuses: MentorLinkStatus[]): Promise<UserDoc> => {
+  const before = await User.findOneAndUpdate(
+    { _id: menteeId, role: 'mentee', mentorId, mentorLinkStatus: { $in: statuses } },
+    { $set: { mentorId: null, mentorLinkStatus: 'none' } },
+    { returnDocument: 'before' }
+  );
+  if (!before) throw new HttpError(404, 'Mentee not found');
+  return before;
 };
 
 // Approve a join request
 router.post('/mentees/:id/approve', async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
-  const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['pending']);
+  const mentee = await User.findOne({ _id: parse(objectId, req.params.id), role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'pending' });
+  if (!mentee) throw new HttpError(404, 'Mentee not found');
   // shortcut: two approvals at once can pass the limit by a few, which is harmless
   if ((await User.countDocuments({ role: 'mentee', mentorId: mentor._id, mentorLinkStatus: 'approved' })) >= LIMITS.menteesPerGroup) {
     throw new HttpError(400, `A group can have at most ${LIMITS.menteesPerGroup} mentees.`);
@@ -72,22 +73,16 @@ router.post('/mentees/:id/approve', async (req: AuthRequest, res) => {
 // Reject a join request
 router.post('/mentees/:id/reject', async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
-  const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['pending']);
-  mentee.mentorId = null;
-  mentee.mentorLinkStatus = 'none';
-  await mentee.save();
+  const mentee = await unlinkMentee(mentor._id, parse(objectId, req.params.id), ['pending']);
   await notify([mentee._id], 'join_rejected', `${mentor.fullName} declined your join request. You can apply again with a different group code`, null, { actorId: mentor._id });
-  res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
+  res.json({ id: mentee._id.toString(), status: 'none' });
 });
 
 // Remove a mentee from the group (task history is kept, access is simply closed)
 router.delete('/mentees/:id', forbidDemo, async (req: AuthRequest, res) => {
   const mentor = currentUser(req);
-  const mentee = await findMyMentee(mentor._id, parse(objectId, req.params.id), ['pending', 'approved']);
+  const mentee = await unlinkMentee(mentor._id, parse(objectId, req.params.id), ['pending', 'approved']);
   const wasApproved = mentee.mentorLinkStatus === 'approved';
-  mentee.mentorId = null;
-  mentee.mentorLinkStatus = 'none';
-  await mentee.save();
   await notify(
     [mentee._id],
     wasApproved ? 'removed_from_group' : 'join_rejected',
@@ -97,7 +92,7 @@ router.delete('/mentees/:id', forbidDemo, async (req: AuthRequest, res) => {
     null,
     { actorId: mentor._id }
   );
-  res.json({ id: mentee._id.toString(), status: mentee.mentorLinkStatus });
+  res.json({ id: mentee._id.toString(), status: 'none' });
 });
 
 // Renew the group code (the old code becomes invalid immediately, existing mentees are not affected)

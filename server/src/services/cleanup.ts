@@ -6,7 +6,7 @@ import TaskProgress from '../models/TaskProgress';
 import Upload from '../models/Upload';
 import User from '../models/User';
 import { storage, type FileKind, type StoredFile } from './storage';
-import { FOLDER, SIZE_LIMITS, isFileUsed, userPrefix } from './attachments';
+import { FOLDER, SIZE_LIMITS, isFileUsed, releaseFiles, userPrefix } from './attachments';
 import { destroyFile } from './uploadQuota';
 
 /** Do not touch freshly uploaded files whose form has not been submitted yet */
@@ -101,11 +101,28 @@ export const deleteUserFiles = async (userId: unknown): Promise<void> => {
 };
 
 /**
+ * Removes the submissions of tasks that are gone, with their files: one that arrived while the mentor was deleting the task.
+ * Nobody can reach them, but the files would count towards the mentee's space for ever.
+ */
+const removeRowsWithoutTask = async (): Promise<void> => {
+  // The rows are read before the tasks: a task always exists before its rows, so a new task cannot look deleted
+  const taskIds = (await TaskProgress.distinct('taskId')) as Types.ObjectId[];
+  const existing = new Set((await Task.find({ _id: { $in: taskIds } }).select('_id').lean()).map((t) => String(t._id)));
+  // Not one of them exists: the collection is empty because a backup is being restored
+  if (existing.size === 0) return;
+
+  const gone = { taskId: { $in: taskIds.filter((id) => !existing.has(String(id))) } };
+  const rows = await TaskProgress.find({ ...gone, 'attachments.0': { $exists: true } }).select('attachments').lean();
+  await TaskProgress.deleteMany(gone);
+  await releaseFiles(rows.flatMap((r) => r.attachments));
+};
+
+/**
  * Removes what a request that was still running wrote after its user's account was deleted.
  * Only personal tasks: a group task is not left behind (creating one checks the group again at the end).
  * An error anywhere before the deletion stops it, and memberIds keep a bare ID on purpose (services/accounts.ts).
  */
-export const removeLeftovers = async (): Promise<void> => {
+const removeDataWithoutUser = async (): Promise<void> => {
   // The documents are read before the users: an account always exists before what it owns, so a new user cannot look deleted
   const owners = (
     await Promise.all([
@@ -125,4 +142,10 @@ export const removeLeftovers = async (): Promise<void> => {
   await Notification.deleteMany({ userId: { $in: gone } });
   await PushSubscription.deleteMany({ userId: { $in: gone } });
   await Task.deleteMany({ type: 'personal', creatorId: { $in: gone } });
+};
+
+/** For the daily cleanup: what requests that overlapped with a deletion have left behind */
+export const removeLeftovers = async (): Promise<void> => {
+  await removeDataWithoutUser();
+  await removeRowsWithoutTask();
 };

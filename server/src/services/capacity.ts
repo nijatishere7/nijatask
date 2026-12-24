@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { LIMITS } from '../config/limits';
+import { HttpError } from '../utils/http';
 import { storage } from './storage';
 
 /** In tests the method is replaced with a fake size */
@@ -29,12 +30,17 @@ const cached = (keptMs: number, check: () => Promise<boolean>, failure: string) 
   };
 };
 
-/** Whether the database is too full to take new accounts */
+/** Whether the database is too full to take new accounts and new content */
 export const databaseFull = cached(
   10 * 60_000,
   async () => (await database.size()) >= LIMITS.databaseBytes * LIMITS.pauseRatio,
   'the database size could not be read'
 );
+
+/** Call before adding a task, a comment or a submission. Reading, reviewing, editing, leaving and deleting always work. */
+export const refuseWhenFull = async (): Promise<void> => {
+  if (await databaseFull()) throw new HttpError(503, 'NijaTask is full right now. Please try again later.');
+};
 
 /** Whether the file storage allowance, shared by all users, is too used up to take new files */
 export const uploadsFull = cached(

@@ -11,6 +11,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { connectDB, disconnectDB } from '../config/db';
 import { createApp } from '../app';
+import { database, databaseFull } from '../services/capacity';
 import { storage } from '../services/storage';
 import { resetDemo, DEMO_EMAILS } from '../services/demo';
 import User from '../models/User';
@@ -383,6 +384,14 @@ describe('demo reset scope', () => {
     const kept = await api('PATCH', `/tasks/${portfolio!._id}`, { attachments: [ref] }, m.token);
     assert.equal(kept.status, 200, JSON.stringify(kept.body));
     assert.equal(kept.body.attachments.length, 1);
+  });
+
+  test('the reset works while the database is full', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10 * 60_000 });
+    t.mock.method(database, 'size', async () => 512 * 1024 * 1024);
+    assert.equal(await databaseFull(), true);
+    await resetDemo();
+    assert.equal(await User.countDocuments({ isDemo: true }), 5);
   });
 
   test('POST /internal/reset-demo works on a database with any name', async () => {

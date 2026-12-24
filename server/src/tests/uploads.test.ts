@@ -396,6 +396,46 @@ describe('attaching a file', () => {
   });
 });
 
+describe('looking files up at Cloudinary', () => {
+  const invented = (who: Person, n: number) => Array.from({ length: n }, () => ({ publicId: `nijatask/${who.id}/none-${++count}.pdf`, kind: 'raw', name: 'a.pdf' }));
+
+  test('40 per user and hour, counted before the look-up; files already on the task do not count', async () => {
+    const who = await person();
+    const kept = await upload(who, 1000);
+    const task = (await createTask(who, [kept])).body;
+    const inspect = mock.method(storage, 'inspect');
+    for (let i = 0; i < 39; i++) assert.equal((await createTask(who, invented(who, 1))).status, 400);
+    assert.equal(inspect.mock.callCount(), 39);
+
+    const late = await upload(who, 1000);
+    const r = await createTask(who, [late]);
+    assert.deepEqual([r.status, r.body.message], [429, 'Too many files attached in an hour. Try again in a little while']);
+    assert.equal(inspect.mock.callCount(), 39);
+    // Nothing is lost: the file waits for the next try, and a refused made-up name leaves no row
+    assert.ok(has(late.publicId) && (await rowOf(late.publicId)));
+    const [fake] = invented(who, 1);
+    assert.equal((await createTask(who, [fake])).status, 429);
+    assert.equal(await rowOf(fake.publicId), null);
+
+    assert.equal((await api('PATCH', `/tasks/${task._id}`, { title: 'Renamed', attachments: [kept] }, who.token)).status, 200);
+    const other = await person();
+    assert.equal((await createTask(other, [await upload(other, 1000)])).status, 201);
+  });
+
+  test('when Cloudinary does not answer, the user is told so and can try again', async () => {
+    const log = mock.method(console, 'error', () => {});
+    const who = await person();
+    const ref = await upload(who, 1000);
+    const { inspect } = storage;
+    storage.inspect = async () => Promise.reject(new Error('rate limited'));
+    const r = await createTask(who, [ref]);
+    assert.deepEqual([r.status, r.body.message], [503, "The file storage isn't answering right now. Try again in a few minutes."]);
+    assert.equal(log.mock.callCount(), 1);
+    storage.inspect = inspect;
+    assert.equal((await createTask(who, [ref])).status, 201);
+  });
+});
+
 describe('a file declared smaller than it is, with requests that overlap', () => {
   const REAL = 10 * MB;
   /** 45 MB used and a 10 MB file that was declared as 1000 bytes */
@@ -628,7 +668,8 @@ describe('the daily cleanup', () => {
 
 describe('what a deleted account left behind', () => {
   const leaveTraces = async (userId: Types.ObjectId, by: Types.ObjectId) => {
-    const taskId = new Types.ObjectId();
+    const mentorId = new Types.ObjectId();
+    const { _id: taskId } = await Task.create({ title: 'Group', type: 'group', creatorId: mentorId, mentorId, deadline: new Date() });
     await Task.create({ title: 'Own', type: 'personal', creatorId: userId, deadline: new Date() });
     await TaskProgress.create({ taskId, menteeId: userId });
     await Notification.create({ userId, type: 'comment', text: 'x', actorId: by });
@@ -677,6 +718,50 @@ describe('what a deleted account left behind', () => {
     assert.equal(await traces(gone), 4);
     await removeLeftovers();
     assert.equal(await traces(gone), 0);
+  });
+});
+
+describe('submissions of a task that is gone', () => {
+  const attachment = (ref: { publicId: string; kind: FileKind; name: string }, who: Person) =>
+    ({ ...ref, size: 100, format: 'pdf', uploadedBy: who.user._id, at: new Date() });
+  const orphan = async () => {
+    const who = await person();
+    const ref = await upload(who, 100);
+    await TaskProgress.create({ taskId: new Types.ObjectId(), menteeId: who.user._id, attachments: [attachment(ref, who)] });
+    return { who, ref };
+  };
+  const rows = (who: Person) => TaskProgress.countDocuments({ menteeId: who.user._id });
+
+  test('they go with their files, unless the file is used elsewhere; others stay', async () => {
+    const { who, ref } = await orphan();
+    const shared = await orphan();
+    assert.equal((await createTask(shared.who, [shared.ref])).status, 201);
+    const mentor = await person({ role: 'mentor', inviteCode: 'UPL-GONE' });
+    const mentee = await person({ mentorId: mentor.user._id, mentorLinkStatus: 'approved' });
+    assert.equal((await createTask(mentor, [], { type: 'group' })).status, 201);
+
+    assert.equal((await cleanup()).failed, 0);
+    assert.deepEqual([await rows(who), await rows(shared.who), await rows(mentee)], [0, 0, 1]);
+    assert.deepEqual([has(ref.publicId), await used(who)], [false, 0]);
+    assert.ok(has(shared.ref.publicId));
+  });
+
+  test('nothing goes when the tasks cannot be read, or when there are none (a restore is running)', async () => {
+    const { who, ref } = await orphan();
+    const find = mock.method(Task, 'find', () => {
+      throw new Error('connection lost');
+    });
+    await assert.rejects(removeLeftovers(), /connection lost/);
+    find.mock.restore();
+    assert.equal(await rows(who), 1);
+
+    const tasks = await Task.collection.find().toArray();
+    await Task.collection.deleteMany({});
+    await removeLeftovers();
+    assert.equal(await rows(who), 1);
+    await Task.collection.insertMany(tasks);
+    await removeLeftovers();
+    assert.deepEqual([await rows(who), has(ref.publicId)], [0, false]);
   });
 });
 

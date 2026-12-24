@@ -12,6 +12,8 @@ interface TokenPayload {
   sub: string;
   tv: number;
   iat: number;
+  // Set for demo accounts
+  demo?: true;
 }
 
 /** An aging token is replaced by a new one via this header; the client stores it */
@@ -19,7 +21,7 @@ export const RENEWED_TOKEN_HEADER = 'X-Renewed-Token';
 const RENEW_AFTER_S = 24 * 3600;
 
 export const signToken = (user: UserDoc): string =>
-  jwt.sign({ tv: user.tokenVersion }, env.jwtSecret, {
+  jwt.sign({ tv: user.tokenVersion, ...(user.isDemo ? { demo: true } : {}) }, env.jwtSecret, {
     subject: user._id.toString(),
     expiresIn: env.jwtExpiresIn,
     algorithm: 'HS256',
@@ -40,10 +42,10 @@ const verifyToken = (token: string): TokenPayload | null => {
   }
 };
 
-/** The user ID of a request that carries a genuine token. For counting requests, not for access: that is `protect`. */
-export const tokenUserId = (req: Request): string | null => {
+/** What the token of a request says, if it carries a genuine one. For counting requests, not for access: that is `protect`. */
+export const requestToken = (req: Request): TokenPayload | null => {
   const token = bearerToken(req);
-  return token ? (verifyToken(token)?.sub ?? null) : null;
+  return token ? verifyToken(token) : null;
 };
 
 /**

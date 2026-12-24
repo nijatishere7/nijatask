@@ -12,6 +12,7 @@ import { notify, quote } from '../services/notifications';
 import { attachmentListSchema, releaseFiles, removedFrom, resolveAttachments, serializeAttachments } from '../services/attachments';
 import type { IAttachment } from '../models/Attachment';
 import { LIMITS } from '../config/limits';
+import { refuseWhenFull } from '../services/capacity';
 
 const router = Router();
 
@@ -207,6 +208,7 @@ router.post('/', async (req: AuthRequest, res) => {
     }
   }
 
+  await refuseWhenFull();
   // Archived tasks count too. A series that would pass the limit is refused as a whole.
   // shortcut: two requests at once can pass it by a few, which is harmless
   const count = data.repeatWeeks ?? 1;
@@ -449,7 +451,9 @@ router.patch('/:id', async (req: AuthRequest, res) => {
   if (deadlineChanged && task.type !== 'personal' && !assigneeChanged) {
     // So the reminder can be sent again for the new deadline and mentees are informed
     await TaskProgress.updateMany({ taskId: task._id }, { $set: { reminderSentAt: null } });
-    const rows = await TaskProgress.find({ taskId: task._id, status: { $ne: 'done' } }).select('menteeId');
+    // Those who left the group keep their row, but must not hear of it any more
+    const mentees = await findApprovedMentees(user._id);
+    const rows = await TaskProgress.find({ taskId: task._id, menteeId: { $in: mentees.map((m) => m._id) }, status: { $ne: 'done' } }).select('menteeId');
     await notify(
       rows.map((r) => r.menteeId),
       'deadline_changed',
@@ -475,6 +479,7 @@ router.post('/:id/submit', async (req: AuthRequest, res) => {
   }
   if (shareWithGroup && task.type !== 'group') throw new HttpError(400, GROUP_ONLY);
   if (shareWithGroup && !task.allowSharing) throw new HttpError(400, SHARING_OFF);
+  await refuseWhenFull();
 
   const progress = await progressFor(task._id, user._id);
   if (progress.status === 'done') {
@@ -589,6 +594,7 @@ router.post('/:id/comments', async (req: AuthRequest, res) => {
   const task = await loadTask(req.params.id);
   ensureVisible(user, task);
   const { menteeId, recipient, seenField } = await commentParties(user, task, rawMenteeId);
+  await refuseWhenFull();
 
   await progressFor(task._id, menteeId);
   const at = new Date();

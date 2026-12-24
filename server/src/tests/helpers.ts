@@ -1,7 +1,11 @@
 /**
  * Test users made directly in the database, shaped like the ones the app creates.
  */
+import type { AddressInfo } from 'node:net';
+import type { TestContext } from 'node:test';
 import type { Types } from 'mongoose';
+import { createApp } from '../app';
+import { env } from '../config/env';
 import { signToken } from '../middleware/auth';
 import User, { type MentorLinkStatus } from '../models/User';
 import { generateUniqueInviteCode } from '../utils/codes';
@@ -25,4 +29,16 @@ export const createUser = async (
     ...(opts.mentorId ? { mentorId: opts.mentorId, mentorLinkStatus: opts.status ?? 'pending' } : {}),
   });
   return { token: signToken(user), user: await publicUser(user) };
+};
+
+/** The request limits are off in tests: starts an app of its own with them on, for one test only, and returns its address */
+export const startWithLimits = (t: TestContext): string => {
+  const flags = env as { isTest: boolean };
+  flags.isTest = false;
+  const server = createApp().listen(0);
+  t.after(() => {
+    flags.isTest = true;
+    server.close();
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 };

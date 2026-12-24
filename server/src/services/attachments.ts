@@ -6,6 +6,7 @@ import TaskProgress from '../models/TaskProgress';
 import Upload from '../models/Upload';
 import type { IAttachment } from '../models/Attachment';
 import { LIMITS } from '../config/limits';
+import { counter } from '../utils/counter';
 import { HttpError } from '../utils/http';
 import { demoReadOnly } from '../middleware/demo';
 import { storage, type FileKind } from './storage';
@@ -92,6 +93,20 @@ export const attachmentListSchema = z
   .max(MAX_FILES, { message: `You can attach at most ${MAX_FILES} files` });
 export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
+const lookUps = counter(3600_000);
+
+/** One user must not use up the look-ups Cloudinary allows for everybody, for example with invented file names */
+const countLookUp = async (userId: Types.ObjectId): Promise<void> => {
+  const { totalHits } = await lookUps.increment(String(userId));
+  if (totalHits > LIMITS.fileLookUpsPerHour) throw new HttpError(429, 'Too many files attached in an hour. Try again in a little while');
+};
+
+const lookUp = (publicId: string, kind: FileKind) =>
+  storage.inspect(publicId, kind).catch((err) => {
+    console.error('[storage] could not look up:', publicId, err);
+    throw new HttpError(503, "The file storage isn't answering right now. Try again in a few minutes.");
+  });
+
 /**
  * Turns the list sent by the client into verified files.
  * Ones already in the document stay as they are; new ones are checked on Cloudinary (existence, real size, format, the user's quota).
@@ -120,11 +135,13 @@ export const resolveAttachments = async (
     if (kind !== ref.kind || (kind === 'raw' && extOf(ref.publicId) !== ext)) {
       throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
     }
+    // Before the row is made: a refused request must not leave one
+    await countLookUp(user._id);
     // Before the file is looked up: if it is destroyed from here on, this row is gone and mayStay says no
     const row = await rowForAttaching({ publicId: ref.publicId, userId: user._id, kind });
     // Signed for another kind: such a file has other limits than the ones it was let in with
     if (row.kind !== kind) throw new HttpError(400, `The type of "${ref.name}" is not accepted`);
-    const info = await storage.inspect(ref.publicId, kind);
+    const info = await lookUp(ref.publicId, kind);
     if (!info) {
       await Upload.deleteOne({ _id: row._id, declared: 0 });
       throw new HttpError(400, `"${ref.name}" was not uploaded. Try again`);

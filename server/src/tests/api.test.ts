@@ -15,7 +15,7 @@ import { connectDB, disconnectDB } from '../config/db';
 import { createApp } from '../app';
 import User from '../models/User';
 import Task from '../models/Task';
-import TaskProgress from '../models/TaskProgress';
+import TaskProgress, { COMMENT_LIMIT } from '../models/TaskProgress';
 import { runDeadlineReminders } from '../services/reminders';
 import { storage } from '../services/storage';
 import { pusher, type PushMessage } from '../services/push';
@@ -1160,13 +1160,13 @@ describe('Operational stability: health, error reporting, CORS, parallel decisio
     assert.equal((await api('POST', `/tasks/${t.body._id}/submit`, { submissionNote: 'fixed' }, s.opa.token)).status, 200);
   });
 
-  test('when the comment count exceeds 100, the oldest is dropped', async () => {
+  test('when the comment count exceeds the limit, the oldest is dropped', async () => {
     const t = await api('POST', '/tasks', { title: 'Many comments', type: 'private', assignedToId: s.opb.user.id, deadline: inHours(30) }, s.mop.token);
-    const old = Array.from({ length: 100 }, (_, i) => ({ by: s.opb.user.id, text: `comment ${i}`, at: new Date(Date.now() - (100 - i) * 1000) }));
+    const old = Array.from({ length: COMMENT_LIMIT }, (_, i) => ({ by: s.opb.user.id, text: `comment ${i}`, at: new Date(Date.now() - (COMMENT_LIMIT - i) * 1000) }));
     await TaskProgress.updateOne({ taskId: t.body._id, menteeId: s.opb.user.id }, { $set: { comments: old } });
     const r = await api('POST', `/tasks/${t.body._id}/comments`, { text: 'newest' }, s.opb.token);
     assert.equal(r.status, 201);
-    assert.equal(r.body.comments.length, 100);
+    assert.equal(r.body.comments.length, COMMENT_LIMIT);
     assert.equal(r.body.comments[0].text, 'comment 1');
     assert.equal(r.body.comments.at(-1).text, 'newest');
     s.opbTask = t.body;

@@ -1,9 +1,10 @@
-import express, { type Request } from 'express';
+import express, { type Request, type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
 import { env } from './config/env';
-import { RENEWED_TOKEN_HEADER, tokenUserId } from './middleware/auth';
+import { LIMITS } from './config/limits';
+import { RENEWED_TOKEN_HEADER, requestToken } from './middleware/auth';
 import authRoutes from './routes/auth';
 import mentorRoutes from './routes/mentor';
 import groupRoutes from './routes/group';
@@ -14,6 +15,7 @@ import pushRoutes from './routes/push';
 import internalRoutes from './routes/internal';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { counter } from './utils/counter';
 import { errorHandler, notFoundHandler, parse } from './utils/http';
 
 const clientErrorSchema = z.object({
@@ -22,10 +24,12 @@ const clientErrorSchema = z.object({
   url: z.string().max(300),
 });
 
+const WINDOW_MS = 15 * 60 * 1000;
+
 // shortcut: counters live in process memory, so each server instance has its own limit; switch to a Redis/Mongo store when running several instances
-const limiter = (limit: number, message: string, options: Partial<Options> = {}) =>
+const limiter = (limit: Options['limit'], message: string, options: Partial<Options> = {}) =>
   rateLimit({
-    windowMs: 15 * 60 * 1000,
+    windowMs: WINDOW_MS,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
@@ -40,9 +44,34 @@ const limiter = (limit: number, message: string, options: Partial<Options> = {})
  */
 export const apiLimitKey = (req: Request): string => {
   const address = ipKeyGenerator(req.ip!);
-  const userId = tokenUserId(req);
+  const userId = requestToken(req)?.sub;
   return userId ? `${userId}@${address}` : address;
 };
+
+const FAILED_ATTEMPTS = 'Too many failed attempts. Try again in 15 minutes.';
+
+/**
+ * Refuses an address after too many failed requests. A request counts once it has failed, not while it runs
+ * (as with skipSuccessfulRequests): people who sign in at the same moment do not refuse each other.
+ */
+const failureLimiter = (limit: number): RequestHandler => {
+  const failures = counter(WINDOW_MS);
+  return async (req, res, next) => {
+    if (env.isTest) return next();
+    const address = ipKeyGenerator(req.ip!);
+    if (((await failures.get(address))?.totalHits ?? 0) >= limit) {
+      res.status(429).json({ message: FAILED_ATTEMPTS });
+      return;
+    }
+    res.on('finish', () => {
+      if (res.statusCode >= 400) void failures.increment(address);
+    });
+    next();
+  };
+};
+
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+const SIGN_IN_PATHS = ['/auth/google', '/auth/demo'];
 
 export const createApp = () => {
   const app = express();
@@ -54,9 +83,12 @@ export const createApp = () => {
   app.post('/api/internal/cloudinary', express.raw({ type: () => true, limit: '50kb' }));
   app.use(express.json({ limit: '50kb' }));
 
-  // Brute-force protection: only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
-  const authLimiter = limiter(20, 'Too many failed attempts. Try again in 15 minutes.', { skipSuccessfulRequests: true });
-  app.use(['/api/auth/join-mentor', '/api/auth/google', '/api/group/invite'], authLimiter);
+  // Only failed attempts are counted, so many people can sign in from the same Wi-Fi (meetups, dorms)
+  app.use('/api/auth/google', failureLimiter(20));
+  // Against guessing group codes. Each has its own counter, per user: an old invite link opened by a whole class blocks nobody else.
+  for (const path of ['/api/auth/join-mentor', '/api/group/invite']) {
+    app.use(path, limiter(20, FAILED_ATTEMPTS, { skipSuccessfulRequests: true, keyGenerator: apiLimitKey }));
+  }
   // Demo logins always succeed, so they are counted: stops a script from hammering the shared accounts
   app.post('/api/auth/demo', limiter(30, 'Too many demo logins. Try again in 15 minutes.'));
   // Successful sign-ins are not counted above: a separate, wider limit stops mass account creation from one address
@@ -78,6 +110,20 @@ export const createApp = () => {
     console.error('[client error]', url, message, stack ? `\n${stack}` : '');
     res.status(204).end();
   });
+
+  // Requests that change something fill the database and notify others, so a signed-in user gets fewer of them.
+  // Sign-in is counted above, and the scheduler and Cloudinary (/api/internal) carry no token of a user.
+  app.use(
+    '/api',
+    limiter(
+      (req) => (requestToken(req)?.demo ? LIMITS.demoWritesPerQuarter : LIMITS.writesPerQuarter),
+      "You're doing that too often. Try again in a few minutes.",
+      {
+        keyGenerator: apiLimitKey,
+        skip: (req) => env.isTest || READ_METHODS.includes(req.method) || SIGN_IN_PATHS.includes(req.path) || !requestToken(req),
+      }
+    )
+  );
 
   app.use('/api/auth', authRoutes);
   app.use('/api/mentor', mentorRoutes);

@@ -15,6 +15,7 @@ import Task from '../models/Task';
 import TaskProgress from '../models/TaskProgress';
 import User, { type UserDoc } from '../models/User';
 import { closeGroup } from '../services/groups';
+import { runDeadlineReminders } from '../services/reminders';
 import { storage } from '../services/storage';
 
 let mongo: MongoMemoryServer;
@@ -211,6 +212,47 @@ describe('leaving a group', () => {
   });
 });
 
+describe('notices after a mentee has left', () => {
+  const notices = (who: Person, taskIds: string[]) => Notification.countDocuments({ userId: who.user._id, taskId: { $in: taskIds } });
+
+  /** The four ways a mentee stops being in the group; `move` is what transfer-mentees does */
+  const ways: Record<string, (mentor: Person, mentee: Person) => Promise<unknown>> = {
+    left: (_mentor, mentee) => api('POST', '/group/leave', undefined, mentee.token),
+    'was removed': (mentor, mentee) => api('DELETE', `/mentor/mentees/${mentee.id}`, undefined, mentor.token),
+    switched: async (_mentor, mentee) => join(mentee, (await newGroup('Next')).code),
+    'was moved': async (_mentor, mentee) => User.updateOne({ _id: mentee.id }, { mentorId: (await newGroup('Next')).user._id }),
+  };
+  for (const [way, end] of Object.entries(ways)) {
+    test(`a mentee who ${way} hears nothing more, and the old mentor nothing from them`, async () => {
+      const { mentor, approved, taskIds } = await fullGroup();
+      const stays = await person('Stan Stays');
+      await join(stays, mentor.code);
+      await approve(mentor, stays);
+      await end(mentor, approved);
+      await Notification.deleteMany({});
+
+      for (const [i, id] of taskIds.entries()) {
+        const change = { title: 'New plan', deadline: inHours(20 + i), attachments: [] };
+        assert.equal((await api('PATCH', `/tasks/${id}`, change, mentor.token)).status, 200);
+        await api('POST', `/tasks/${id}/comments`, { text: 'to you', menteeId: approved.id }, mentor.token);
+        await api('POST', `/tasks/${id}/review`, { decision: 'request_changes', feedback: 'x', menteeId: approved.id }, mentor.token);
+      }
+      await runDeadlineReminders();
+      assert.equal(await notices(approved, taskIds), 0);
+      // The one who is still there hears of the new deadline, and is reminded
+      assert.equal(await notices(stays, taskIds), 2);
+
+      for (const id of taskIds) {
+        assert.equal((await api('POST', `/tasks/${id}/submit`, { submissionNote: 'late' }, approved.token)).status, 404);
+        assert.equal((await api('POST', `/tasks/${id}/comments`, { text: 'hello' }, approved.token)).status, 404);
+        assert.equal((await api('PATCH', `/tasks/${id}/status`, { status: 'in_progress' }, approved.token)).status, 404);
+        assert.equal((await api('PATCH', `/tasks/${id}/share`, { share: true }, approved.token)).status, 404);
+      }
+      assert.equal(await notices(mentor, taskIds), 0);
+    });
+  }
+});
+
 describe('closing a group', () => {
   test('mentees become solo and are told, group and private tasks go, personal tasks stay, the code stops working', async () => {
     const g = await fullGroup();
@@ -342,6 +384,40 @@ describe('requests that race with closing', () => {
     }
     assert.deepEqual(await link(mentee), SOLO);
   });
+
+  for (const [action, method, path] of [
+    ['a rejection', 'POST', '/reject'],
+    ['a removal', 'DELETE', ''],
+  ] as const) {
+    test(`${action} does not undo a newer membership`, async () => {
+      const [old, next] = [await newGroup('Old'), await newGroup('Next')];
+      const mentee = await person('Mover');
+      await join(mentee, old.code);
+      const move = () => User.updateOne({ _id: mentee.id }, { mentorId: next.user._id, mentorLinkStatus: 'approved' });
+
+      // The mentee moves on right after the pending request was read, or right before the link is taken away
+      const isLookUp = (filter: unknown) => !!(filter as Record<string, unknown> | undefined)?.mentorLinkStatus;
+      const read = User.findOne.bind(User);
+      const write = (User.findOneAndUpdate as (...args: unknown[]) => unknown).bind(User);
+      const stubs = [
+        mock.method(User, 'findOne', ((...args: Parameters<typeof read>) => {
+          const query = read(...args);
+          return isLookUp(args[0]) ? query.exec().then(async (found) => (await move(), found)) : query;
+        }) as never),
+        mock.method(User, 'findOneAndUpdate', (async (...args: unknown[]) => {
+          if (isLookUp(args[0])) await move();
+          return write(...args);
+        }) as never),
+      ];
+      try {
+        assert.equal((await api(method, `/mentor/mentees/${mentee.id}${path}`, undefined, old.token)).status, 404);
+      } finally {
+        for (const stub of stubs) stub.mock.restore();
+      }
+      assert.deepEqual(await link(mentee), { mentorId: next.id, status: 'approved' });
+      assert.equal(await Notification.countDocuments({ userId: mentee.user._id, type: { $in: ['join_rejected', 'removed_from_group'] } }), 0);
+    });
+  }
 
   test('the group code cannot be renewed once closing has removed it', async () => {
     const mentor = await newGroup();
