@@ -247,12 +247,12 @@ Every text pairing (ink, muted, on-primary, primary-ink, accent-ink, on-accent o
 
 **Display Font:** system-ui (with Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif)
 **Body Font:** same system stack
-**Label/Mono Font:** ui-monospace, used only for the group and invite codes
+**Label/Mono Font:** ui-monospace, used only for group codes
 
 **Character:** One native sans at every level, weight and size doing the hierarchy. It renders Latin text cleanly on every phone and laptop with zero font loading.
 
 ### Hierarchy
-- **Display** (700, 1.5rem, tracking -0.02em): single page title on auth / waiting / password pages.
+- **Display** (700, 1.5rem, tracking -0.02em): single page title on the welcome and join pages and the text pages (guide, privacy, terms).
 - **Wordmark** (700, 1.25rem in the top bar, 1.5rem above auth cards, tracking -0.02em): "Nija" in `ink`, "Task" in `primary-ink`.
 - **Headline** (600, 1.125rem): section headings such as "Tasks", "New task", "Group code", "Mentee progress".
 - **Title** (600, 1rem): task titles in cards, dialog titles.
@@ -271,7 +271,8 @@ Single centred column, max width 72rem (`max-w-6xl`), 16px side padding, 24px ve
 
 - **Top bar:** sticky, white, hairline bottom border. Laptop: wordmark, nav, bell, name/role, logout in one row. Phone: row one wordmark + bell + logout, row two the nav.
 - **Tasks page:** status strip across the full width; below it a 3-column grid on `lg` (1024px and up): create form 1/3 on the left (sticky under the bar), filter + task list 2/3 on the right. On phone the order flips: **task list first, create form after it.**
-- **Auth pages:** wordmark above a single 28rem panel, centred vertically.
+- **Welcome and join pages:** wordmark above a single 28rem panel, centred vertically. The welcome panel holds, in this order: title, Google's own button, one status line that keeps its place, the demo below a hairline (two secondary buttons side by side), the consent line, and links to Privacy, Terms and Guide. It fits a 375 x 667 phone without scrolling.
+- **Text pages (guide, privacy, terms):** wordmark and a back link above one 42rem panel; 1rem section headings, 0.875rem text capped at 65ch.
 - **My group:** stacked panels: group code + pending joins + mentee chips, then the per-mentee progress list (name, bar, percent, "x / y approved").
 - Breakpoints: `sm` 640px (top bar to one row, user name shown), `md` 768px (status strip to one row), `lg` 1024px (two-column tasks).
 
@@ -315,6 +316,13 @@ Soft, consistent corners: 8px (`lg`) on every control (buttons, inputs, selects,
 - White fill, 1px `line-strong`, 8px radius, 10px x 12px, 0.875rem; placeholder in muted; label above in 500 weight with 6px gap.
 - Focus: border shifts to `primary-ink` plus the global focus outline; caret and native accent colour are indigo.
 - Errors appear in a red-wash box above the form; notices in an amber-wash box.
+
+### First steps
+- For someone on their own without tasks, a panel takes the place of the status strip: a headline question, three equal bordered actions (icon in indigo ink, title, one muted line; stacked on phone, three columns from `md`) and a close icon button. Closing it is remembered on the device, and focus moves to the "Tasks" heading.
+
+### Install offer
+- Tasks page: one row in a panel (download icon, "Install the app", a secondary "Install" button or the iPhone steps, a close icon). It never appears after the page has been drawn, so the list does not jump.
+- Profile: a full panel with the same offer and a primary button. Neither is shown in the installed app or where the browser cannot install.
 
 ### Navigation
 - 8px-radius pills with icon + label, 0.875rem 500. Inactive: muted, hover ink on `surface-2`. Active: indigo wash + indigo ink. A mentor's "My group" item carries an amber count badge for pending joins. The bell shows an amber unread badge ringed in `surface`.

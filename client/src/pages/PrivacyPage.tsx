@@ -1,91 +1,138 @@
-import { DocLayout, DocSection, docListClass } from '../components/DocLayout';
+import { Contact } from '../components/Contact';
+import { DocLayout, DocLink, DocSection, docListClass } from '../components/DocLayout';
 import { linkClass } from '../components/ui';
+import { PATHS } from '../routes/paths';
 
-const UPDATED = '22 December 2026';
-const REPO_URL = 'https://github.com/nijatishere7/nijatask';
+const UPDATED = '24 December 2026';
 
 export function PrivacyPage() {
   return (
     <DocLayout title="Privacy notice" subtitle={`Last updated: ${UPDATED}`}>
       <p>
-        NijaTask is a portfolio project: a mentor–mentee task and progress tracker built to show how such an app works.
-        It is not a commercial service. Your data is used only to run the app: it is not sold, not used for advertising
-        and not passed on for any other purpose.
+        NijaTask is a free task tracker, built as a portfolio project. This page says what it stores about you, who can see it and how to
+        delete it. Your data is used only to run the app. It is not sold, and there are no ads and no analytics.
       </p>
 
-      <DocSection title="Demo accounts">
-        <p>
-          Demo data is shared between all visitors and is reset every 24 hours. Anyone using a demo account can see what
-          others put in it, so do not enter real personal data there.
-        </p>
+      <DocSection title="Signing in with Google">
+        <ul className={docListClass}>
+          <li>When you sign in, Google tells the app your Google account ID, name and email. The app stores these three. It never sees your Google password.</li>
+          <li>Your profile picture can be part of Google's answer. The app does not store or use it.</li>
+          <li>
+            The "Continue with Google" button comes from Google. It loads when the welcome page opens, before you press anything and also if you
+            only want the demo. Google then sees your IP address and browser details, and may use its own cookies.
+            See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className={linkClass}>Google's privacy policy</a>.
+          </li>
+        </ul>
       </DocSection>
 
-      <DocSection title="What we store">
+      <DocSection title="What is stored">
         <ul className={docListClass}>
-          <li><b>Account:</b> full name, email, your Google account ID, role (mentor or mentee), and which mentor's group you are in. You sign in with Google; no password is stored.</li>
-          <li><b>Work:</b> tasks and deadlines, submission notes, mentor feedback, comments and the files you upload.</li>
-          <li><b>Sharing choice:</b> whether you shared your submission with the group.</li>
-          <li><b>Comment view time:</b> when you last opened the comments on each task. It is used only to show the number of new comments.</li>
-          <li><b>Notifications:</b> in-app notifications are deleted automatically after 60 days.</li>
-          <li><b>Push subscriptions:</b> only if you allow it, your browser's push notification endpoint is stored.</li>
+          <li><b>Account:</b> your Google account ID, name and email, and when the account was made. You can change the name. The email is updated from Google when you sign in.</li>
+          <li><b>Group:</b> whether you are a mentor or a mentee, whose group you are in or asked to join, and a mentor's group code.</li>
+          <li><b>Work:</b> tasks and deadlines, submissions, feedback, comments, the history of each submission, and whether you shared it with your group.</li>
+          <li><b>Comments you have seen:</b> when you last opened the comments on a task, to count the new ones.</li>
+          <li><b>Files:</b> the files you upload, with their names and sizes. The size of each upload is also kept to count your 50 MB of file space.</li>
+          <li><b>Notifications:</b> their text can hold names, task titles and the start of a comment. They are deleted after 60 days.</li>
+          <li><b>Push notifications, only if you turn them on:</b> the address and keys that your browser's push service gave to this device.</li>
+        </ul>
+      </DocSection>
+
+      <DocSection title="Who can see it">
+        <ul className={docListClass}>
+          <li><b>Personal tasks:</b> no other user can see them.</li>
+          <li><b>When you ask to join a group:</b> its mentor sees your name and email at once, before accepting you.</li>
+          <li><b>When you are in the group:</b> your mentor also sees your progress, submissions, files and comments on the tasks they gave you. They do not see your personal tasks.</li>
+          <li><b>If you are a mentor:</b> signed-in people who have your group code or invite link see your name. Your mentees see your name and the tasks, files, feedback and comments you give them.</li>
+          <li><b>Other mentees:</b> they see nothing of your work, unless you share it (see below).</li>
+          <li><b>The person running NijaTask:</b> can look at everything that is stored, to keep the app working, answer requests and stop abuse.</li>
+        </ul>
+      </DocSection>
+
+      <DocSection title="Work you share with your group">
+        <ul className={docListClass}>
+          <li>Sharing is off until you turn it on, and only possible on group tasks. A mentor can switch it off for a task, but not on for you.</li>
+          <li>Group mates who have the same task can see the work once your mentor has approved it.</li>
+          <li>They see your name, the submission date, your latest note and your files. They do not see your email, the feedback, the comments, the history or whether it was late.</li>
+          <li>You can stop sharing at any time. The work also disappears for them when you leave the group. Links to the files that they opened before keep working for up to 15 minutes, and what they downloaded stays with them.</li>
         </ul>
       </DocSection>
 
       <DocSection title="What stays on your device">
-        <p>
-          The sign-in token, unfinished submission notes, mentors' saved feedback snippets and the open/closed state of
-          the task sections are kept in the browser's storage (localStorage), and the app files are cached so the app
-          can open offline. No advertising or tracking cookies and no analytics services are used. If an unexpected
-          technical error happens in the app, only the text of the error and the page address are written to the server log.
-        </p>
-      </DocSection>
-
-      <DocSection title="Who can see your data">
+        <p>The app keeps these in your browser's storage. It sets no cookies of its own.</p>
         <ul className={docListClass}>
-          <li>Your mentor: your submissions, comments and files on the tasks they assigned. Only you see your personal tasks.</li>
-          <li>Other mentees do not see your submissions, comments or files. The only exception: on a group task, if you chose to share your submission with the group (see below).</li>
-          <li>The person running the platform can view the stored data when needed to operate the app or to handle a request to delete an account.</li>
+          <li>your sign-in and unfinished submission notes, both removed when you sign out;</li>
+          <li>a mentor's saved feedback snippets, which sections of the task list are open, and which hints you closed. These stay until you clear the site's data in your browser, also after you delete your account;</li>
+          <li>the app's own files, so that it opens without a connection.</li>
         </ul>
       </DocSection>
 
-      <DocSection title="Submissions shared with the group">
+      <DocSection title="IP addresses and logs">
         <ul className={docListClass}>
-          <li>Sharing exists only on group tasks and only by your choice: it is off by default. A mentor can turn sharing off on a task, but cannot turn it on for you.</li>
-          <li><b>Who sees it:</b> group mates on that task whom your mentor has approved, and only after the mentor approves your work.</li>
-          <li><b>What is visible:</b> your full name, the submission date, your latest submission note and your files. Your email, the mentor's feedback, comments, the submission history and the late flag are never shown.</li>
-          <li><b>Stopping:</b> you can turn sharing off at any time from the task card and the work is hidden immediately. Files that group mates already downloaded cannot be taken back. Links to shared files work for 15 minutes.</li>
-          <li>If you leave the group, switch to another mentor or your account is closed, your shared work is no longer visible to group mates.</li>
+          <li>The server counts requests by IP address, and by account when you are signed in, to stop abuse. The counts are only in its memory for a short time, not in the database.</li>
+          <li>If something breaks, the error with its technical details and the page address are written to the server's log. The app does not add your name or email.</li>
+          <li>The companies that host the app (see the next section) keep logs of their own, which can include your IP address. They decide what is in them and for how long.</li>
         </ul>
       </DocSection>
 
-      <DocSection title="Service providers">
-        <p>
-          The app runs on these services: MongoDB Atlas (database), Render (server), Vercel (website) and Cloudinary
-          (files). Push notifications are delivered through your browser's notification service (Google, Apple,
-          Mozilla or Microsoft). These servers may be located outside your country.
-        </p>
-      </DocSection>
-
-      <DocSection title="How long data is kept">
-        <p>
-          Data is kept while your account exists. When an account is deleted, your profile, tasks, submissions,
-          notifications and files are deleted. Copies may remain in backups for a while.
-        </p>
-      </DocSection>
-
-      <DocSection title="Your choices">
+      <DocSection title="Services the app runs on">
         <ul className={docListClass}>
-          <li>To see the data stored about you, correct it or ask for your account to be deleted, get in touch through the <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>GitHub repository</a>.</li>
-          <li>You can turn off push notifications at any time on the Profile page.</li>
+          <li><b>Google:</b> sign-in</li>
+          <li><b>Vercel:</b> the website</li>
+          <li><b>Render:</b> the server</li>
+          <li><b>MongoDB Atlas:</b> the database</li>
+          <li><b>Cloudinary:</b> uploaded files. Your browser sends them there and opens them from there directly.</li>
+          <li><b>Your browser's push service</b> (Google, Apple, Mozilla or Microsoft): only if you turn on push notifications</li>
         </ul>
+        <p>Their computers can be in other countries than yours.</p>
+      </DocSection>
+
+      <DocSection title="How long it is kept">
+        <ul className={docListClass}>
+          <li>Your data is kept while you have an account. What you delete in the app is deleted right away. Uploaded files that were never attached to a task are cleaned up after a day or two.</li>
+          <li>If you leave a group or are removed from it, your work on its tasks is not deleted. Your mentor no longer sees your work on group tasks, but still sees the private tasks they gave you, with your name, email and work. It goes when the mentor deletes the task or closes the group, or when you delete your account.</li>
+          <li>When you sign out, this device stops getting push notifications. Its address is removed from the database the next time the app tries to use it.</li>
+        </ul>
+      </DocSection>
+
+      <DocSection title="Deleting your account">
+        <p>You can do this yourself at the bottom of the Profile page. It cannot be undone.</p>
+        <ul className={docListClass}>
+          <li><b>What is deleted:</b> your account, your personal tasks, private tasks given to you, your submissions, comments and files, your notifications, notifications to others about what you did, and your push addresses.</li>
+          <li><b>If you are a mentor:</b> your group is closed first. Its group and private tasks are deleted for everyone, with all submissions, comments and files. Your mentees keep their accounts and personal tasks. They are told that their mentor closed the group.</li>
+          <li><b>What stays:</b> if a mentor picked you by name for a group task, that task keeps an ID number that no longer leads to anyone. What other people wrote about you in their own tasks, or downloaded, stays with them. The person running NijaTask makes backups of the database. Older copies still hold your data until they are deleted.</li>
+          <li>If your account was deactivated, you cannot sign in to delete it. Get in touch instead (see below).</li>
+        </ul>
+      </DocSection>
+
+      <DocSection title="Demo accounts">
+        <p>
+          Everyone who tries the demo uses the same accounts, so other visitors can see what you type there. The demo data is reset every 24
+          hours. Do not enter real personal data.
+        </p>
       </DocSection>
 
       <DocSection title="Security">
         <p>
-          All connections are encrypted with HTTPS. Files are opened only for users who are allowed to see them, through
-          short-lived links.
+          The connection to the app is encrypted (HTTPS). Files have no public address: the app hands out links only to people who may see the
+          file, and each link stops working after 2 hours at most.
         </p>
       </DocSection>
+
+      <DocSection title="Age">
+        <p>NijaTask is for people who are 16 or older.</p>
+      </DocSection>
+
+      <DocSection title="Your choices and contact">
+        <p>
+          On the Profile page you can change your name, turn push notifications off, sign out on all devices and delete your account. To ask what is stored
+          about you, get a copy of it, or have something corrected or deleted that you cannot change yourself, get in touch.
+        </p>
+        <Contact />
+      </DocSection>
+
+      <p className="text-muted">
+        The rules for using the app are in the <DocLink to={PATHS.terms}>terms</DocLink>.
+      </p>
     </DocLayout>
   );
 }

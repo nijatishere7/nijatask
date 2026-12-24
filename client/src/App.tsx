@@ -9,12 +9,14 @@ import { JoinPage } from './pages/JoinPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 import { GuidePage } from './pages/GuidePage';
 
 export default function App() {
   return (
     <Routes>
       <Route path={PATHS.privacy} element={<PrivacyPage />} />
+      <Route path={PATHS.terms} element={<TermsPage />} />
       <Route path={PATHS.guide} element={<GuidePage />} />
 
       <Route element={<GuestOnly />}>

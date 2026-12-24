@@ -1,28 +1,29 @@
 # NijaTask
 
-A mentor–mentee task and progress tracker: mentors assign work, mentees submit it, mentors review it, and everyone sees progress at a glance.
+A task tracker for one person or a group: keep your own tasks, or create a group where mentors assign work, mentees submit it, mentors review it, and everyone sees progress at a glance.
 
 ## Live demo
 
 **https://nijatask.vercel.app**
 
-Use the **Try as mentor** and **Try as mentee** buttons on the login page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot upload files, change push settings or group codes, or remove group members.
+Use the **Try as mentor** and **Try as mentee** buttons on the welcome page; no sign-up needed. Open the app in two browsers (one per role) to see both sides of a review. Demo data is shared between visitors and reset daily, and demo accounts cannot upload files, turn on push notifications, or change groups and account settings.
 
 The API runs on a free Render instance, so the first request after a quiet period can take up to a minute.
 
 ## How it works
 
-There is no admin panel. People sign in with Google (or try the demo), and groups are joined with codes:
+While sign-ups are open, anyone can sign in with Google, without an invitation. The demo needs no account. There is no admin panel; everyone starts on their own and picks a role by what they do:
 
 1. A new account can be used alone, for personal tasks.
 2. Creating a group makes you its mentor and gives you a group code (`GRP-XXXX-XXXX`).
-3. Mentees join with the group code or invite link and wait until the mentor approves them.
+3. Mentees join with the invite link or group code and wait until the mentor approves them.
 4. The mentor creates tasks; mentees work on them, submit a note, link or files, and the mentor approves or requests changes with feedback.
 
 ## Features
 
 **Tasks**
-- Group tasks (all mentees or a chosen subset), private one-to-one tasks and personal tasks
+- Personal tasks for anyone, without a group
+- Group tasks (all mentees or a chosen subset) and private one-to-one tasks
 - Weekly series (2–12 weeks) and automatic archiving of old approved tasks
 - Task list grouped by time, with a progress strip and per-mentee filters
 
@@ -37,8 +38,16 @@ There is no admin panel. People sign in with Google (or try the demo), and group
 - In-app notifications and Web Push (including iPhone, iOS 16.4+, on the installed app), plus 24-hour deadline reminders
 - Installable PWA with an offline app shell
 
-**Accounts and security**
-- Google sign-in (no passwords are stored), JWT sessions, rate limiting, Zod validation
+**Accounts and groups**
+- Google sign-in (no passwords are stored); sign-ups can be opened and closed with one setting
+- Create, join, leave or close a group yourself; invite links survive the sign-in
+- Change your name, sign out on all devices, or delete the account with everything in it
+- Guide, privacy notice and terms inside the app
+
+**Security and limits**
+- JWT sessions that can be ended everywhere at once, rate limiting per user and address, Zod validation
+- Caps that keep a free-tier deployment alive: 500 tasks per user, 50 mentees per group, and a pause on sign-ups or uploads when storage is nearly full
+- The daily demo reset touches only demo data, so the demo and real accounts can share a database
 - Light and dark theme, English UI
 
 ## Tech stack
@@ -83,6 +92,25 @@ npm run dev
 
 Open `http://localhost:5173`. The client talks to `http://localhost:5000/api` by default (see `client/.env.example`).
 
+### Environment variables
+
+The server needs only `MONGO_URI` and `JWT_SECRET`; each of the others turns a feature on. All of them are explained in [`server/.env.example`](server/.env.example) and [`client/.env.example`](client/.env.example).
+
+| Variable | Purpose |
+|---|---|
+| `MONGO_URI`, `JWT_SECRET` | Database and session signing (required) |
+| `CLIENT_ORIGIN`, `TRUST_PROXY` | Allowed frontend origins; number of proxies in front of the server (required in production) |
+| `GOOGLE_CLIENT_ID` | Turns on Google sign-in |
+| `SIGNUP_OPEN` | `1` lets new people create an account; existing accounts can always sign in |
+| `DEMO_MODE` | `1` turns on the demo accounts |
+| `CLOUDINARY_*` | File uploads |
+| `VAPID_*` | Push notifications |
+| `CRON_SECRET` | Lets an external scheduler run the reminders, the cleanup and the demo reset |
+| `VITE_API_URL` (client) | Address of the API (required for a production build) |
+| `VITE_CONTACT_EMAIL` (client) | Contact address on the privacy and terms pages |
+
+To try Google sign-in locally, set `GOOGLE_CLIENT_ID` to an OAuth client that allows `http://localhost:5173`, and `SIGNUP_OPEN=1`.
+
 For a real database, file uploads, push notifications and deployment, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Testing
@@ -93,9 +121,12 @@ For a real database, file uploads, push notifications and deployment, see [docs/
 cd server; npm run typecheck; npm test; npm run build
 
 # client: lint, unit tests, build
-cd ../client; npm run lint; npm test; npm run build
+cd ../client; npm run lint; npm test
+$env:VITE_API_URL='http://localhost:5000/api'; npm run build   # the build needs an API address
 cd ..
 ```
+
+The server tests cover the API end to end, including account deletion, the limits, the demo reset and Google sign-in; Google and Cloudinary are replaced with fakes, so no test contacts them. The same checks run in GitHub Actions on every pull request.
 
 ## Project structure
 
@@ -103,15 +134,16 @@ cd ..
 client/                React app (Vite)
   public/              manifest, service worker, icons
   src/pages/           route-level pages
-  src/features/        tasks, mentor tools, notifications, attachments
+  src/features/        tasks, groups, mentor tools, sign-in, account, install, notifications, attachments
   src/components/      shared UI
   src/services/        API client
 server/                Express API
-  src/routes/          auth, tasks, mentor, notifications, push, uploads, internal
+  src/config/          environment, limits, database
+  src/routes/          auth, group, mentor, tasks, notifications, push, uploads, internal
   src/models/          Mongoose models
-  src/services/        reminders, demo seeding, reset, storage
+  src/services/        accounts, groups, Google, storage, limits, cleanup, reminders, demo
   src/scripts/         operator CLI (backup, reports, ...)
-  src/tests/           API and demo-mode tests
+  src/tests/           API tests
 docs/OPERATIONS.md     CLI scripts, deployment and operations
 PRODUCT.md, DESIGN.md  product context and design system
 ```
@@ -121,12 +153,13 @@ PRODUCT.md, DESIGN.md  product context and design system
 | Route | Page |
 |---|---|
 | `/` | Tasks, grouped by time (`/?task=<id>` deep link, `?type=` filter) |
-| `/login` | Sign in with Google, or try the demo |
+| `/login` | Welcome page: sign in with Google, or try the demo |
 | `/group` | Create a group or join one with a code; mentor: invite link, join requests, mentee progress; mentee: their mentor, leaving the group |
 | `/join/<code>` | Invite link: whose group it is, and sending a join request |
-| `/profile` | Account details, push preferences |
-| `/guide` | User guide (install, notifications, file limits) |
+| `/profile` | Name, install, push notifications, sessions, deleting the account |
+| `/guide` | User guide |
 | `/privacy` | Privacy notice |
+| `/terms` | Terms of use |
 
 ## License
 

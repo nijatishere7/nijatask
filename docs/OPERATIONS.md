@@ -25,7 +25,8 @@ cd client; npm install; npm run dev
 ```powershell
 # from the repo root
 cd server; npm run typecheck; npm test; npm run build    # API tests run on an in-memory DB
-cd ../client; npm run lint; npm test; npm run build
+cd ../client; npm run lint; npm test
+$env:VITE_API_URL='http://localhost:5000/api'; npm run build   # the build needs an API address
 cd ..
 ```
 
@@ -50,6 +51,29 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 > - Without `--confirm` it only shows counts; to delete, type the database name.
 > - Indexes are kept.
 
+## Go-live checklist (opening the app to everyone)
+
+In this order. Until step 8 only the demo is open to strangers.
+
+1. **Render:** set `GOOGLE_CLIENT_ID` (see [Google sign-in](#google-sign-in)). Leave `SIGNUP_OPEN` empty.
+2. **GitHub:** merge the pull request into `main`.
+3. **Render and Vercel:** wait until both have deployed that commit. Sign-ups are still off.
+4. **Check the live site and the database:**
+   - Both demo buttons work.
+   - Run the `reset-demo` job by hand in cron-job.org. It answers `{"ok":true}` and the demo is fresh again.
+   - Nobody unexpected has an account: in Atlas, the `users` collection with the filter `{ "isDemo": { "$ne": true } }` is empty.
+5. **cron-job.org:** add the daily `cleanup-files` job (see [Daily and 10-minute jobs](#daily-and-10-minute-jobs-cron-required)) and run it once. It answers `"failed":0`.
+6. **A real iPhone:** open the site in Safari, add it to the Home Screen, open it from the icon and press "Continue with Google". The right answer is "Sign-ups aren't open yet": Google works, and no account was made.
+7. **Vercel:** set `VITE_CONTACT_EMAIL` to the public contact address and deploy again (it is built into the site). Check that `/privacy` and `/terms` show it.
+8. **Render:** set `SIGNUP_OPEN=1`. Only `1` opens sign-ups, `true` does not.
+9. **Try it once for real:** sign up with Google, add a task with a file, then delete the account on the Profile page. Afterwards the filter of step 4 finds nothing, and the file is gone from Cloudinary.
+
+**To close sign-ups again:** empty `SIGNUP_OPEN` in Render. People who already have an account and the demo are not affected.
+
+**To roll back:** close sign-ups first. Often that is enough, because it stops new accounts while you fix the problem. To go back to an older version, choose the earlier deploy in Render ("Rollback") and in Vercel ("Instant Rollback"), always both.
+
+> **Warning:** in the version before this release, the `reset-demo` job deletes **every** account, not only the demo. Before you roll the server back that far, switch off the `reset-demo` job in cron-job.org and make a backup. That version also has no Google sign-in, so real users cannot sign in until you go forward again.
+
 ## Production
 
 ### Server (Render)
@@ -57,24 +81,29 @@ All scripts connect to the database in `.env`. `update-user`, `deactivate-user` 
 - Root `server`.
 - Build: `npm ci --include=dev && npm run build`.
 - Start: `npm start`.
-- Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY` (see below). All variables are documented in `server/.env.example`.
+- Env: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET` (48+ random bytes), `CLIENT_ORIGIN` (e.g. `https://nijatask.vercel.app`), `TRUST_PROXY=3` (see below), `GOOGLE_CLIENT_ID` and `SIGNUP_OPEN` (see the next section). All variables are documented in `server/.env.example`.
 
 #### Google sign-in
 
-- `GOOGLE_CLIENT_ID`: OAuth client ID (Web application) from Google Cloud, with the frontend origins as authorised JavaScript origins. If empty, `POST /api/auth/google` returns 404.
-- `SIGNUP_OPEN=1` lets new people create an account. Otherwise only existing accounts sign in (403 `SIGNUP_CLOSED`).
+- `GOOGLE_CLIENT_ID`: OAuth client ID (Web application) from Google Cloud, with the frontend origins as authorised JavaScript origins (exact origins, e.g. `https://nijatask.vercel.app`). If empty, `POST /api/auth/google` returns 404 and the welcome page shows no Google button. The ID is not a secret, but it belongs in the environment, not in the repository.
+- `SIGNUP_OPEN=1` lets new people create an account. With anything else only existing accounts sign in (403 `SIGNUP_CLOSED`), and new people read "Sign-ups aren't open yet". Even when open, sign-ups pause (503) while the database is over 80% of 512 MB.
 - Accounts are identified by Google's account ID, not the email, so two accounts can show the same email. The CLI scripts refuse an email that matches more than one account and list their IDs.
 
 #### Rate limits and TRUST_PROXY
 
 The general API limit is 600 requests per 15 minutes. A signed-in request (a token with a valid signature that has not expired) is counted per user and address, so people behind one school or office address do not share it; everything else is counted per address. On top of that, one address gets 6000 requests per 15 minutes in all, however many accounts it uses. The stricter limits on sign-in, demo logins, group codes and browser error reports are always per address.
 
-`TRUST_PROXY` is the number of proxies between the visitor and the server, and Render has more than one.
+`TRUST_PROXY` is the number of proxies between the visitor and the server. For Render it is `3`, checked on the live site in December 2026: the limits see the real visitor address, and forged address headers change nothing. Render can change this, so check it again if visitors get blocked together.
 
 - **Too low:** the server sees a proxy's address, so visitors share one limit and one person can block sign-in for others.
 - **Too high:** a visitor can fake their address with an `X-Forwarded-For` header and avoid the limits.
 
-To check it, open `/api/health` and look at the `pk` value in the `RateLimit-Policy` response header. It must stay the same for repeated requests from one network, differ on another network (Wi-Fi and mobile data), and not change when the request sends its own `X-Forwarded-For` header.
+To check it, open `/api/health` and look at the `pk` value in the `RateLimit-Policy` response header. It must stay the same for repeated requests from one network, differ on another network (Wi-Fi and mobile data), and not change when the request sends its own `X-Forwarded-For` header. For the last check, compare the two values:
+
+```powershell
+curl.exe -s -D - -o NUL https://<server>/api/health | findstr /i ratelimit-policy
+curl.exe -s -D - -o NUL -H "X-Forwarded-For: 203.0.113.9" https://<server>/api/health | findstr /i ratelimit-policy
+```
 
 Generate `JWT_SECRET`:
 
@@ -85,6 +114,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ### Client (Vercel)
 
 - Root `client`, `VITE_API_URL=https://<server>/api`.
+- `VITE_CONTACT_EMAIL`: the public contact address on the privacy and terms pages. If empty, they show only the GitHub repository. Both variables are built into the site, so deploy again after a change.
 - `vercel.json` handles the SPA rewrite and `sw.js` caching.
 
 ### Files: Cloudinary (optional)
@@ -125,8 +155,8 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ### Demo mode
 
 - Set `DEMO_MODE=1` on the server. Leave it empty to turn the demo off.
-- The login page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/options` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, `POST /api/auth/demo` and `reset-demo` return 404 like an unknown route.
-- Demo accounts are read-only for push subscription, group code and membership changes, and cannot upload files (403 `DEMO_READ_ONLY`).
+- The welcome page then offers **Try as mentor** and **Try as mentee** (`GET /api/auth/options` reports whether the demo is on; `POST /api/auth/demo` signs in as the shared demo account). With `DEMO_MODE` off, `POST /api/auth/demo` and `reset-demo` return 404 like an unknown route.
+- Demo accounts cannot subscribe to push, create, close, join or leave a group, change the group code, remove a mentee, change or delete the account, or upload files (403 `DEMO_READ_ONLY`).
 - Seed the first time with `npm run seed-demo`; after that the `reset-demo` cron job (daily, bearer `CRON_SECRET`) does the same. The reset still works when Cloudinary is not configured.
 - Demo mode can share a database with real accounts. The reset deletes only the demo accounts, the tasks they own, the related progress, notifications and push subscriptions, and files no longer used by anything else. A real account linked to the demo mentor is kept and unlinked.
 - The daily `cleanup-files` job (step 3 above) removes any file a reset could not delete.
@@ -154,7 +184,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 - The file goes to `NijaTask-backups` in your home folder, outside the project. Check that the printed counts look right, and keep the last few files.
 - **Never commit a backup.** The repository is public. With `--out`, choose a folder outside it (git ignores only `backups/`).
 - Uploaded files are not in the backup, only the references to them.
-- To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs.
+- To restore, run `npm run restore -- --file <path>`, and not at the time the daily `cleanup-files` job runs. A restore also brings back accounts that were deleted after the backup was made.
 
 > **Note:** backup files are not encrypted and hold all user data (names, emails, tasks).
 > - Don't keep them in synced folders (OneDrive, Dropbox).

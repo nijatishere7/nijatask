@@ -17,7 +17,12 @@ export function DocSection({ id, title, children }: { id?: string; title: string
   );
 }
 
-/** Public text pages (privacy, guide): signed-in and signed-out users see the same text */
+/** From one text page to another: keeps where to go after signing in */
+export function DocLink({ to, children }: { to: string; children: ReactNode }) {
+  return <Link to={to} state={useLocation().state} className={linkClass}>{children}</Link>;
+}
+
+/** Public text pages (privacy, terms, guide): signed-in and signed-out users see the same text */
 export function DocLayout({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   const { user } = useAuth();
   const { state } = useLocation(); // where to go after signing in, from the sign-in page

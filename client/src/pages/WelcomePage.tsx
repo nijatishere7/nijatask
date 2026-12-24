@@ -116,8 +116,15 @@ export function WelcomePage() {
         </section>
       )}
 
+      {/* For both ways in, Google and the demo */}
+      <p className={`${hintClass} mt-4 text-center text-balance`}>
+        By continuing you agree to the <Link to={PATHS.terms} state={{ from }} className={linkClass}>Terms</Link> and{' '}
+        <Link to={PATHS.privacy} state={{ from }} className={linkClass}>Privacy notice</Link>. You must be 16 or older.
+      </p>
       <p className="mt-4 text-center text-sm text-muted">
         <Link to={PATHS.privacy} state={{ from }} className={`inline-block px-2 ${tapAreaClass} ${linkClass}`}>Privacy</Link>
+        <span aria-hidden>·</span>
+        <Link to={PATHS.terms} state={{ from }} className={`inline-block px-2 ${tapAreaClass} ${linkClass}`}>Terms</Link>
         <span aria-hidden>·</span>
         <Link to={PATHS.guide} state={{ from }} className={`inline-block px-2 ${tapAreaClass} ${linkClass}`}>Guide</Link>
       </p>

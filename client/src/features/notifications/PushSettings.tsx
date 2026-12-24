@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { getErrorMessage } from '../../services/api';
 import { useFeedback } from '../../context/FeedbackContext';
-import { currentSubscription, disablePush, enablePush, getPushConfig, isIosBrowser, pushSupported } from '../../services/push';
+import { currentSubscription, disablePush, enablePush, getPushConfig, isIosBrowser, pushSupported, serviceWorkerReady } from '../../services/push';
 import { canAddToHomeScreen } from '../../utils/platform';
 import { hintClass, panelClass, primaryButtonClass, secondaryButtonClass } from '../../components/ui';
 
@@ -22,7 +22,7 @@ export function PushSettings() {
       let next: State;
       if (!cfg?.enabled || !cfg.publicKey) next = 'hidden';
       else if (isIosBrowser() && !pushSupported()) next = 'ios';
-      else if (!pushSupported() || !(await navigator.serviceWorker.getRegistration())) next = 'unsupported';
+      else if (!pushSupported() || !(await serviceWorkerReady())) next = 'unsupported';
       else if (Notification.permission === 'denied') next = 'denied';
       else next = (await currentSubscription()) && Notification.permission === 'granted' ? 'on' : 'off';
       if (!alive) return;

@@ -1,7 +1,7 @@
 import { useCurrentUser } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { PATHS } from '../routes/paths';
-import { BookOpen, ChevronRight, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChevronRight, ScrollText, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { hintClass, panelClass } from '../components/ui';
 import { JoinCodeForm } from '../features/group/JoinCodeForm';
 import { InstallCard } from '../features/install/InstallCard';
@@ -32,8 +32,9 @@ export function ProfilePage() {
         </dl>
         {!user.isDemo && <p className={`${hintClass} mt-2`}>Your email comes from your Google account.</p>}
         <ul className="mt-4 border-t border-line divide-y divide-line text-sm">
-          <DocLink to={PATHS.privacy} Icon={ShieldCheck} title="Privacy notice" hint="How your data is stored" />
-          <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the platform" />
+          <DocLink to={PATHS.privacy} Icon={ShieldCheck} title="Privacy notice" hint="What is stored and who can see it" />
+          <DocLink to={PATHS.terms} Icon={ScrollText} title="Terms" hint="The rules for using the app" />
+          <DocLink to={PATHS.guide} Icon={BookOpen} title="User guide" hint="How to use the app" />
         </ul>
       </section>
 

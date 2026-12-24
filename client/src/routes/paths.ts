@@ -5,6 +5,7 @@ export const PATHS = {
   join: '/join/:code',
   profile: '/profile',
   privacy: '/privacy',
+  terms: '/terms',
   guide: '/guide',
 } as const;
 
