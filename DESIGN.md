@@ -47,11 +47,6 @@ typography:
     fontWeight: 700
     lineHeight: 1.33
     letterSpacing: "-0.02em"
-  wordmark:
-    fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 700
-    letterSpacing: "-0.02em"
   headline:
     fontFamily: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "1.125rem"
@@ -205,7 +200,7 @@ Rejected outright: the dark-slate dashboard with neon status pills, rows of stat
 - Amber for attention (in review, changes requested, due soon, pending joins, unread counts); red only for overdue and delete.
 - Flat surfaces, 1px hairline borders, 8px controls, 12px panels.
 - System sans throughout, tabular numerals for every date and count.
-- Typeset wordmark "Nijatask" in ink. The mark is a white check on a rounded indigo square (`client/public/favicon.svg`, the source of the PWA icons).
+- The logo is the drawn word "Nijatask." in black with a red dot, as vector paths in `client/src/components/Wordmark.tsx`. App icons show it on a white square. The browser tab and icons up to 48px show only "N." (`client/public/favicon.svg`), because the full word cannot be read at 16px.
 - Plain English, sentence case; deadlines are "Deadline".
 
 ## Colors
@@ -216,7 +211,7 @@ Every text pairing (ink, muted, on-primary, primary-ink, accent-ink, on-accent o
 
 ### Primary
 - **Indigo** (`primary`): primary buttons, progress-bar fills, the group-code chip, approved and in-progress states. Hover step is **Deep Indigo** (`primary-hover`). In dark mode it lifts to a brighter indigo so white text still reads.
-- **Indigo Ink** (`primary-ink`): indigo used as text, icons, links, focus rings and the wordmark's "Task". Same value as primary in light; a pale periwinkle in dark.
+- **Indigo Ink** (`primary-ink`): indigo used as text, icons, links and focus rings. Same value as primary in light; a pale periwinkle in dark.
 - **Approved Wash** (`primary-soft`): background of the "Approved" status, the active nav item, the approved-feedback box.
 
 ### Secondary
@@ -253,7 +248,7 @@ Every text pairing (ink, muted, on-primary, primary-ink, accent-ink, on-accent o
 
 ### Hierarchy
 - **Display** (700, 1.5rem, tracking -0.02em): single page title on the welcome and join pages and the text pages (guide, privacy, terms).
-- **Wordmark** (700, 1.25rem in the top bar, 1.5rem on text pages, 1.875-2.25rem with an icon above auth cards, tracking -0.02em): in `ink`.
+- **Wordmark** (vector logo, not type): 24px high in the top bar, 24-28px on text pages, 48-56px above auth cards. The height includes the space above and below the letters.
 - **Headline** (600, 1.125rem): section headings such as "Tasks", "New task", "Group code", "Mentee progress".
 - **Title** (600, 1rem): task titles in cards, dialog titles.
 - **Body** (400, 0.875rem): almost all running text, notes, feedback, inputs. Notes cap at 70ch.
@@ -368,7 +363,7 @@ Soft, consistent corners: 8px (`lg`) on every control (buttons, inputs, selects,
 - **Do** put `tabular-nums` on every date, time, count and percent.
 - **Do** write plain, friendly English in sentence case ("Share the code with your mentees", "Log in"), and label deadlines "Deadline".
 - **Do** show the task list before the create form on phone.
-- **Do** keep the wordmark typeset: "Nijatask", bold, in ink.
+- **Do** use the logo component for the name in headers: black letters, red dot. The red dot belongs to the logo only.
 
 ### Don't:
 - **Don't** build rows of big-number stat tiles or KPI cards.
