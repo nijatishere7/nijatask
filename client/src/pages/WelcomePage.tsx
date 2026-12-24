@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import axios, { type AxiosResponse } from 'axios';
-import { Users } from 'lucide-react';
+import { CalendarClock, ChartNoAxesColumn, MessageSquareText, Users } from 'lucide-react';
 import api, { getErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { AuthCard } from '../components/AuthCard';
-import { errorBoxClass, hintClass, linkClass, noticeBoxClass, secondaryButtonClass, tapAreaClass } from '../components/ui';
+import { Wordmark } from '../components/Wordmark';
+import { errorBoxClass, hintClass, linkClass, noticeBoxClass, panelClass, secondaryButtonClass, tapAreaClass } from '../components/ui';
 import { PATHS } from '../routes/paths';
 import { GoogleButton } from '../features/auth/GoogleButton';
 import { AUTH_TIMEOUT_MS, useAuthOptions } from '../features/auth/useAuthOptions';
@@ -76,7 +76,7 @@ export function WelcomePage() {
     : '';
 
   return (
-    <AuthCard title="Tasks, feedback and progress for mentors and mentees" subtitle="Free to use, on your own or with a group.">
+    <WelcomeLayout>
       {sessionExpired && !error && <div role="status" className={noticeBoxClass}>Your session has expired, please sign in again.</div>}
       {accountDeleted && !error && <div role="status" className={noticeBoxClass}>Your account was deleted.</div>}
       {error && <div className={errorBoxClass} role="alert">{error}</div>}
@@ -107,11 +107,11 @@ export function WelcomePage() {
 
       {demo && (
         <section aria-labelledby="demo-heading" className="mt-3 pt-5 border-t border-divider">
-          <h2 id="demo-heading" className="text-sm font-semibold">Try the demo</h2>
+          <h3 id="demo-heading" className="text-sm font-semibold">Try the demo</h3>
           <p className={`${hintClass} mt-1 mb-3`}>No sign-up needed. The demo accounts are shared and reset every 24 hours.</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={pending !== null} onClick={() => startDemo('mentor')} className={secondaryButtonClass}>Try as mentor</button>
-            <button type="button" disabled={pending !== null} onClick={() => startDemo('mentee')} className={secondaryButtonClass}>Try as mentee</button>
+            <button type="button" disabled={pending !== null} onClick={() => startDemo('mentor')} className={`${secondaryButtonClass} max-[359px]:px-2`}>Try as mentor</button>
+            <button type="button" disabled={pending !== null} onClick={() => startDemo('mentee')} className={`${secondaryButtonClass} max-[359px]:px-2`}>Try as mentee</button>
           </div>
         </section>
       )}
@@ -124,7 +124,45 @@ export function WelcomePage() {
       <p className={`${hintClass} mt-2 text-center`}>
         New here? Read the <Link to={PATHS.guide} state={{ from }} className={`inline-block ${tapAreaClass} ${linkClass}`}>guide</Link>.
       </p>
-    </AuthCard>
+    </WelcomeLayout>
+  );
+}
+
+const FEATURES = [
+  { icon: CalendarClock, text: 'Deadlines & status tracking' },
+  { icon: MessageSquareText, text: 'Direct mentor feedback & file submissions' },
+  { icon: ChartNoAxesColumn, text: 'Group and personal progress at a glance' },
+];
+
+/** Laptop: what the app is on the left, the sign-in card on the right. Phone and tablet: one column, with the card before the features. */
+function WelcomeLayout({ children }: { children: ReactNode }) {
+  return (
+    <main className="min-h-dvh bg-ground text-ink flex items-center justify-center px-4 py-6 lg:py-12 safe-x">
+      {/* The card spans both rows: the introduction sits at the bottom of its row and the features at the top of theirs, so together they are centred beside it */}
+      <div className="grid w-full max-w-md gap-y-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-16 lg:gap-y-9 lg:px-6 xl:gap-x-20 xl:px-0">
+        <div className="text-center lg:self-end lg:text-left">
+          <Wordmark className="h-12 max-lg:mx-auto sm:h-14" />
+          <h1 className="mt-3 text-xl sm:text-2xl lg:mt-8 lg:text-4xl lg:leading-tight font-bold tracking-[-0.02em]">
+            Tasks, feedback and progress for mentors and mentees
+          </h1>
+          <p className="mt-1.5 text-sm text-muted lg:mt-4 lg:text-base">Free to use, on your own or with a group.</p>
+        </div>
+        <section aria-labelledby="sign-in-heading" className={`p-5 sm:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center ${panelClass}`}>
+          <h2 id="sign-in-heading" className="mb-4 text-lg font-semibold tracking-[-0.01em]">Sign in</h2>
+          {children}
+        </section>
+        <ul className="max-lg:mx-auto space-y-2.5 text-sm max-[359px]:text-xs text-muted lg:space-y-4 lg:self-start lg:text-base lg:text-ink">
+          {FEATURES.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-2.5 lg:gap-3.5">
+              <span className="shrink-0 lg:grid lg:size-9 lg:place-items-center lg:rounded-lg lg:border lg:border-divider lg:bg-surface">
+                <Icon className="size-4 text-primary-ink lg:size-4.5" aria-hidden />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
   );
 }
 
