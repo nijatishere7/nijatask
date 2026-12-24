@@ -30,7 +30,7 @@ A small, opinionated tool for mentoring that is also useful alone, not a team su
 - Task types: group (all approved mentees, or a chosen subset), private (one mentee), personal (own). A group or private task can be created as a weekly series (2-12 copies, 7 days apart, one notification).
 - Task list: grouped by time (needs review first for mentors, then overdue, today, this week, later, approved); a mentor can filter by mentee and duplicate a task. Approved tasks more than 14 days past their deadline move to a lazily loaded archive.
 - Submission flow: to do, in progress, submit (note or link required), in review, then the mentor approves (locked) or requests changes (reason required), and the mentee submits again. Late submissions are flagged.
-- Each mentee-task pair has a comment thread between mentor and mentee (last 100 comments).
+- Each mentee-task pair has a comment thread between mentor and mentee (last 25 comments).
 - In-app notifications (bell, polled every minute): new task, deadline change, submission, review result, comment, join request, reject/remove; deadline reminders 24 h before.
 - Installable to the home screen (web app manifest) with a service worker that caches the app shell for offline loading.
 
@@ -39,7 +39,7 @@ A small, opinionated tool for mentoring that is also useful alone, not a team su
 - Stack: React 19 + Vite + Tailwind CSS v4 client; Express 5 + MongoDB server.
 - UI language: English only.
 - Sign-in: Google only, no passwords.
-- Limits: 500 tasks per user, 50 mentees and 50 requests per group, 50 MB of files per user (`server/src/config/limits.ts`).
+- Limits: 500 tasks per user, 50 mentees and 50 requests per group, 50 MB of files per user, 200 changes in 15 minutes (`server/src/config/limits.ts`). Files from former groups are never deleted automatically: the user sees and deletes them on the Profile page.
 - Open: email reminders (need a mail provider).
 - Product decisions open: a read-only report page for the operator (conflicts with "no admin panel"), cohorts or seasons.
 

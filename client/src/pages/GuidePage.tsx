@@ -18,7 +18,7 @@ const title = (id: (typeof SECTIONS)[number]['id']) => SECTIONS.find((s) => s.id
 
 const Sub = ({ children }: { children: ReactNode }) => <h3 className="pt-1 font-semibold">{children}</h3>;
 
-// The numbers come from server/src/config/limits.ts, services/attachments.ts and routes/tasks.ts
+// The numbers come from server/src: config/limits.ts, app.ts, models/TaskProgress.ts, services/attachments.ts and routes/tasks.ts
 export function GuidePage() {
   return (
     <DocLayout title="Guide" subtitle="How to use NijaTask, from the first sign-in">
@@ -64,7 +64,7 @@ export function GuidePage() {
           <li><b>With a code</b> (GRP-...): enter it on the My group page. You can also paste the invite link there, or the whole message it came in.</li>
           <li><b>Waiting:</b> the mentor sees your name and email and accepts or rejects you. Until then you can use your own tasks. You can cancel the request on the My group page.</li>
           <li><b>One group at a time:</b> to move to another mentor, use "Switch to another mentor" on the Profile page. You leave the old group as soon as you send the request.</li>
-          <li><b>Leaving:</b> press "Leave group" on the My group page. You lose access to the group's tasks at once. Your personal tasks stay.</li>
+          <li><b>Leaving:</b> press "Leave group" on the My group page. You lose access to the group's tasks at once. Your personal tasks stay. Files you handed in there still take up your file space: you can delete them on the Profile page.</li>
         </ul>
       </DocSection>
 
@@ -95,7 +95,8 @@ export function GuidePage() {
         </ul>
         <Sub>For both</Sub>
         <ul className={docListClass}>
-          <li><b>Comments:</b> each mentee has their own conversation with the mentor on a task. The amber number shows new comments. The last 100 are kept.</li>
+          <li><b>Comments:</b> each mentee has their own conversation with the mentor on a task. The amber number shows new comments. The last 25 are kept.</li>
+          <li><b>History:</b> shows when the work was submitted, withdrawn and reviewed, with the notes. The last 8 steps are kept.</li>
           <li><b>Shared examples:</b> on a group task, a mentee can choose "Let my group mates see this work". When the mentor has approved it, group mates with the same task see the name, note and files, but not the feedback or comments. The mentee can turn it off again. A mentor can switch sharing off for a task.</li>
         </ul>
       </DocSection>
@@ -105,11 +106,13 @@ export function GuidePage() {
           <li><b>Files:</b> up to 5 on a task and 5 on a submission.</li>
           <li><b>Images</b> (jpg, png, webp) and <b>documents</b> (pdf, doc, docx, ppt, pptx, xls, xlsx): up to 10 MB each.</li>
           <li><b>Videos</b> (mp4, webm, mov): up to 20 MB each.</li>
-          <li><b>All your files together:</b> up to 50 MB, and up to 20 uploads per hour. Removing a file, or deleting the task it is on, frees its space. Files on approved work stay until your mentor deletes the task. An upload you cancelled can count for a day or two.</li>
+          <li><b>All your files together:</b> up to 50 MB, and up to 20 uploads per hour. Removing a file, or deleting the task it is on, frees its space. Files on approved work stay until your mentor deletes the task. An upload you cancelled can count for a day or two. The Profile page shows how much you use.</li>
+          <li><b>Files from former groups:</b> when you are no longer in a group, the files you handed in there still count. "Delete files from former groups" on the Profile page removes them. The text of your submissions stays.</li>
           <li><b>Tasks:</b> up to 500 that you created, with the archive. In a weekly series each week counts.</li>
           <li><b>Groups:</b> up to 50 mentees, and up to 50 people waiting for approval.</li>
+          <li><b>Many changes at once:</b> after 200 changes in 15 minutes (60 in the demo) the app asks you to wait a few minutes. After 20 wrong group codes or invite links you wait up to 15 minutes.</li>
         </ul>
-        <p>For larger files, upload them to Google Drive or a similar service and put the link in the note. If the app's storage is nearly full, uploads are paused for everyone.</p>
+        <p>For larger files, upload them to Google Drive or a similar service and put the link in the note. If the app's file storage is nearly full, uploads are paused for everyone. If its database is nearly full, new accounts, tasks, comments and submissions are paused. You can still read, review, edit and delete.</p>
       </DocSection>
 
       <DocSection id="notifications" title={title('notifications')}>
@@ -131,7 +134,8 @@ export function GuidePage() {
         <p>All of this is on the Profile page.</p>
         <ul className={docListClass}>
           <li><b>Name:</b> you can change the name others see. The email comes from your Google account.</li>
-          <li><b>Sign out on all devices:</b> for a lost phone or a shared computer. Unfinished submission notes can stay in the browser there. To remove them too, sign out on that device itself.</li>
+          <li><b>Sign out on all devices:</b> for a lost phone or a shared computer. Unfinished submission notes can stay in the browser there. To remove them too, sign in on that device and out again, or clear the site's data in its browser.</li>
+          <li><b>Files:</b> how much of your 50 MB is used, and deleting the files from former groups.</li>
           <li><b>Delete account:</b> type DELETE to confirm. Your tasks, submissions, comments and files are deleted, and this cannot be undone. If you are a mentor, your group is closed first: its tasks are deleted for everyone.</li>
         </ul>
         <p>

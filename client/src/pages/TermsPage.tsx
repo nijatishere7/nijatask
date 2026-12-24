@@ -44,7 +44,7 @@ export function TermsPage() {
       <DocSection title="A free service without guarantees">
         <ul className={docListClass}>
           <li>NijaTask costs nothing and is offered as it is. It can be slow, unavailable or have errors, and data can be lost.</li>
-          <li>There are limits, for example on tasks, group size and files. They are in the <DocLink to={PATHS.guide}>guide</DocLink> and can change. New sign-ups and uploads can be paused.</li>
+          <li>There are limits, for example on tasks, group size and files. They are in the <DocLink to={PATHS.guide}>guide</DocLink> and can change. New sign-ups, uploads, tasks, comments and submissions can be paused.</li>
           <li>The service can change or stop. Keep your own copies of what matters to you.</li>
         </ul>
       </DocSection>

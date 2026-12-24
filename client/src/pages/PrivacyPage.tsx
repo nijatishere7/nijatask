@@ -32,7 +32,7 @@ export function PrivacyPage() {
           <li><b>Work:</b> tasks and deadlines, submissions, feedback, comments, the history of each submission, and whether you shared it with your group.</li>
           <li><b>Comments you have seen:</b> when you last opened the comments on a task, to count the new ones.</li>
           <li><b>Files:</b> the files you upload, with their names and sizes. The size of each upload is also kept to count your 50 MB of file space.</li>
-          <li><b>Notifications:</b> their text can hold names, task titles and the start of a comment. They are deleted after 60 days.</li>
+          <li><b>Notifications:</b> their text can hold names, task titles and the start of a comment. They are deleted after 60 days, or earlier if you have more than about 200.</li>
           <li><b>Push notifications, only if you turn them on:</b> the address and keys that your browser's push service gave to this device.</li>
         </ul>
       </DocSection>
@@ -89,7 +89,7 @@ export function PrivacyPage() {
       <DocSection title="How long it is kept">
         <ul className={docListClass}>
           <li>Your data is kept while you have an account. What you delete in the app is deleted right away. Uploaded files that were never attached to a task are cleaned up after a day or two.</li>
-          <li>If you leave a group or are removed from it, your work on its tasks is not deleted. Your mentor no longer sees your work on group tasks, but still sees the private tasks they gave you, with your name, email and work. It goes when the mentor deletes the task or closes the group, or when you delete your account. Notifications your mentor already got can still show your name and the start of a comment for up to 60 days.</li>
+          <li>If you leave a group or are removed from it, your work on its tasks is not deleted. Your mentor no longer sees your work on group tasks, but still sees the private tasks they gave you, with your name, email and work. It goes when the mentor deletes the task or closes the group, or when you delete your account. You can delete the files you handed in there yourself on the Profile page: then your former mentor cannot open them either, but the text stays. Notifications your mentor already got can still show your name and the start of a comment for up to 60 days.</li>
           <li>When you sign out, this device stops getting push notifications. Its address is removed from the database the next time the app tries to use it.</li>
         </ul>
       </DocSection>
@@ -124,7 +124,7 @@ export function PrivacyPage() {
 
       <DocSection title="Your choices and contact">
         <p>
-          On the Profile page you can change your name, turn push notifications off, sign out on all devices and delete your account. To ask what is stored
+          On the Profile page you can change your name, turn push notifications off, delete files from former groups, sign out on all devices and delete your account. To ask what is stored
           about you, get a copy of it, or have something corrected or deleted that you cannot change yourself, get in touch.
         </p>
         <Contact />
